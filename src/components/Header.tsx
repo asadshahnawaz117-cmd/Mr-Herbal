@@ -1,6 +1,11 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, FormEvent } from 'react';
 import { Search, ShoppingCart, X } from 'lucide-react';
-import { NAV_ITEMS, NavCategoryItem, ProductItem } from '../data/catalog';
+import {
+  NAV_ITEMS,
+  NavCategoryItem,
+  SearchResultEntry,
+  searchSiteItems,
+} from '../data/catalog';
 
 interface HeaderProps {
   searchQuery: string;
@@ -11,8 +16,8 @@ interface HeaderProps {
   onOpenCart: () => void;
   onOpenWhatsApp: () => void;
   onResetHome: () => void;
-  products: ProductItem[];
-  onSelectProduct: (product: ProductItem) => void;
+  onJumpToResult: (entry: SearchResultEntry, index: number) => void;
+  onSubmitSearch: () => void;
 }
 
 export function Header({
@@ -24,15 +29,19 @@ export function Header({
   onOpenCart,
   onOpenWhatsApp,
   onResetHome,
-  products,
-  onSelectProduct,
+  onJumpToResult,
+  onSubmitSearch,
 }: HeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
-  const searchRef = useRef<HTMLDivElement>(null);
+  const desktopSearchRef = useRef<HTMLDivElement>(null);
+  const mobileSearchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const inDesktop = desktopSearchRef.current?.contains(target);
+      const inMobile = mobileSearchRef.current?.contains(target);
+      if (!inDesktop && !inMobile) {
         setSearchOpen(false);
       }
     };
@@ -40,16 +49,79 @@ export function Header({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const searchMatches = searchQuery.trim()
-    ? products
-        .filter(
-          (p) =>
-            p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            p.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            p.ingredients.some((ing) => ing.toLowerCase().includes(searchQuery.toLowerCase()))
-        )
-        .slice(0, 6)
-    : [];
+  const allMatches = searchSiteItems(searchQuery);
+  const dropdownMatches = allMatches.slice(0, 8);
+
+  const handleSelectEntry = (entry: SearchResultEntry, index: number) => {
+    setSearchOpen(false);
+    onJumpToResult(entry, index);
+  };
+
+  const handleFormSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    setSearchOpen(false);
+    onSubmitSearch();
+  };
+
+  const renderDropdown = () => {
+    if (!searchOpen || searchQuery.trim().length === 0) return null;
+    return (
+      <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-stone-200 rounded-xl shadow-xl overflow-hidden z-50">
+        {dropdownMatches.length > 0 ? (
+          <>
+            <ul className="divide-y divide-stone-100 max-h-80 overflow-y-auto">
+              {dropdownMatches.map((entry, idx) => (
+                <li key={entry.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectEntry(entry, idx)}
+                    className="w-full px-3.5 py-2.5 flex items-center gap-3 hover:bg-[#FAF4DF]/75 text-left transition-colors cursor-pointer"
+                  >
+                    <img
+                      src={entry.image}
+                      alt={entry.title}
+                      referrerPolicy="no-referrer"
+                      className="w-12 h-12 object-contain rounded-lg bg-[#F6F6F6] border border-stone-100 p-0.5 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-stone-900 truncate">{entry.title}</p>
+                      <p className="text-xs text-[#064E2B] font-medium truncate">
+                        {entry.displaySection}
+                      </p>
+                    </div>
+                    {'price' in entry && entry.price !== undefined ? (
+                      <span className="text-sm font-bold text-[#064E2B] tabular-nums shrink-0">
+                        Rs. {entry.price.toLocaleString()}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-bold text-[#064E2B] bg-[#DCEEE1] px-2 py-0.5 rounded shrink-0">
+                        Go &rarr;
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen(false);
+                onSubmitSearch();
+              }}
+              className="w-full px-4 py-2 bg-[#FAF4DF] hover:bg-[#EFE1B4] text-xs font-bold text-[#064E2B] text-center border-t border-stone-200 transition-colors cursor-pointer"
+            >
+              Jump to item on page ({allMatches.length} {allMatches.length === 1 ? 'match' : 'matches'}) &rarr;
+            </button>
+          </>
+        ) : (
+          <div className="px-4 py-4 text-sm text-stone-500 text-center">
+            No items found for &ldquo;{searchQuery}&rdquo;
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white shadow-xs">
@@ -82,9 +154,9 @@ export function Header({
           </div>
         </button>
 
-        {/* Search Input with Instant Dropdown */}
-        <div ref={searchRef} className="relative flex-1 max-w-xl hidden md:block">
-          <div className="relative flex items-center">
+        {/* Search Input with Instant Dropdown (Desktop) */}
+        <div ref={desktopSearchRef} className="relative flex-1 max-w-xl hidden md:block">
+          <form onSubmit={handleFormSubmit} className="relative flex items-center">
             <input
               type="search"
               value={searchQuery}
@@ -93,62 +165,30 @@ export function Header({
                 onSearchChange(e.target.value);
                 setSearchOpen(true);
               }}
-              placeholder="Search..."
+              placeholder="Search herbs, oils, majoon, baskets, or remedies..."
               aria-label="Search herbal products"
-              className="w-full h-10 pl-4 pr-10 rounded-lg border border-stone-300 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15 transition-colors"
+              className="w-full h-10 pl-4 pr-16 rounded-lg border border-stone-300 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15 transition-colors"
             />
-            {searchQuery ? (
+            {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
                 aria-label="Clear search"
-                className="absolute right-3 text-stone-400 hover:text-stone-700"
+                className="absolute right-10 text-stone-400 hover:text-stone-700 p-1 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
-            ) : (
-              <Search className="w-4 h-4 text-stone-400 absolute right-3.5 pointer-events-none" />
             )}
-          </div>
+            <button
+              type="submit"
+              aria-label="Submit search"
+              className="absolute right-1.5 w-7 h-7 rounded-md bg-[#064E2B] hover:bg-[#054424] text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5" />
+            </button>
+          </form>
 
-          {searchOpen && searchQuery.trim().length > 0 && (
-            <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-stone-200 rounded-xl shadow-xl overflow-hidden z-50">
-              {searchMatches.length > 0 ? (
-                <ul className="divide-y divide-stone-100">
-                  {searchMatches.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectProduct(item);
-                          setSearchOpen(false);
-                        }}
-                        className="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-[#FAF4DF]/60 text-left transition-colors"
-                      >
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          referrerPolicy="no-referrer"
-                          className="w-10 h-10 object-contain rounded bg-white border border-stone-100 shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-stone-900 truncate">{item.name}</p>
-                          <p className="text-xs text-stone-500">{item.category}</p>
-                        </div>
-                        <span className="text-sm font-bold text-[#064E2B] tabular-nums shrink-0">
-                          Rs. {item.price.toLocaleString()}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="px-4 py-4 text-sm text-stone-500 text-center">
-                  No herbal formulations found for &ldquo;{searchQuery}&rdquo;
-                </div>
-              )}
-            </div>
-          )}
+          {renderDropdown()}
         </div>
 
         {/* Right Actions: Cart + Order on WhatsApp */}
@@ -175,19 +215,41 @@ export function Header({
         </div>
       </div>
 
-      {/* Mobile Search Bar */}
-      <div className="px-4 pb-2.5 md:hidden">
-        <div className="relative flex items-center">
+      {/* Mobile Search Bar with Live Dropdown */}
+      <div ref={mobileSearchRef} className="relative px-4 pb-2.5 md:hidden">
+        <form onSubmit={handleFormSubmit} className="relative flex items-center">
           <input
             type="search"
             value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search..."
+            onFocus={() => setSearchOpen(true)}
+            onChange={(e) => {
+              onSearchChange(e.target.value);
+              setSearchOpen(true);
+            }}
+            placeholder="Search herbs, oils, baskets..."
             aria-label="Search herbal products"
-            className="w-full h-9 pl-3.5 pr-9 rounded-lg border border-stone-300 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B]"
+            className="w-full h-9 pl-3.5 pr-16 rounded-lg border border-stone-300 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B]"
           />
-          <Search className="w-4 h-4 text-stone-400 absolute right-3 pointer-events-none" />
-        </div>
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              aria-label="Clear search"
+              className="absolute right-9 text-stone-400 hover:text-stone-700 p-1"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button
+            type="submit"
+            aria-label="Submit search"
+            className="absolute right-1 w-7 h-7 rounded-md bg-[#064E2B] text-white flex items-center justify-center"
+          >
+            <Search className="w-3.5 h-3.5" />
+          </button>
+        </form>
+
+        {renderDropdown()}
       </div>
 
       {/* Sub-navigation Green Strip */}

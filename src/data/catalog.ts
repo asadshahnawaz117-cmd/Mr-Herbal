@@ -489,7 +489,7 @@ export const BASKET_PRESETS: BasketPreset[] = [
       'com-fasionate-care',
       'super-majoon-honey',
       'super-khamira-gold',
-      'super-habb-shifa',
+      'super-arq-shifa',
     ],
     category: 'Immunity & Stamina',
   },
@@ -577,3 +577,192 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     ],
   },
 ];
+
+export type SearchResultEntry =
+  | {
+      kind: 'product';
+      id: string;
+      targetId: string;
+      title: string;
+      subtitle: string;
+      displaySection: string;
+      image: string;
+      price?: number;
+      product: ProductItem;
+    }
+  | {
+      kind: 'basket';
+      id: string;
+      targetId: string;
+      title: string;
+      subtitle: string;
+      displaySection: string;
+      image: string;
+      price: number;
+      basket: BasketPreset;
+    }
+  | {
+      kind: 'upcoming';
+      id: string;
+      targetId: string;
+      title: string;
+      subtitle: string;
+      displaySection: string;
+      image: string;
+      upcoming: UpcomingProduct;
+    }
+  | {
+      kind: 'category';
+      id: string;
+      targetId: string;
+      title: string;
+      subtitle: string;
+      displaySection: string;
+      image: string;
+      categoryId: Exclude<HealthCategoryId, 'all'>;
+    };
+
+export function getCategoryTargetId(categoryId: string): string {
+  return `search-target-cat-${categoryId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+}
+
+function matchesAllTokens(haystack: string, tokens: string[]): boolean {
+  const normalized = haystack.toLowerCase();
+  return tokens.every((token) => normalized.includes(token));
+}
+
+export function searchSiteItems(query: string): SearchResultEntry[] {
+  const clean = query.trim().toLowerCase();
+  if (!clean) return [];
+  const tokens = clean.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return [];
+
+  const results: SearchResultEntry[] = [];
+
+  for (const product of CATALOG_PRODUCTS) {
+    const displaySection =
+      product.section === 'bundle'
+        ? 'Bundle Deals'
+        : product.section === 'superdeal'
+        ? 'SuperDeals'
+        : product.section === 'bulk'
+        ? 'Bulk Saver Herbs Hub'
+        : product.section === 'refill'
+        ? 'Buy Again / Monthly Refills'
+        : 'Bestselling Products';
+
+    const sectionKeywords =
+      product.section === 'bundle'
+        ? 'bundle deal combo'
+        : product.section === 'superdeal'
+        ? 'superdeal flash offer'
+        : product.section === 'bulk'
+        ? 'bulk saver raw herbs pack jari booti'
+        : product.section === 'refill'
+        ? 'buy again monthly refill'
+        : 'bestseller herbal remedy';
+
+    const haystack = [
+      product.name,
+      product.subtitle || '',
+      product.badgeLabel || '',
+      product.category,
+      product.weight,
+      product.description,
+      product.ingredients.join(' '),
+      sectionKeywords,
+      displaySection,
+      String(product.price),
+      product.image,
+    ].join(' ');
+
+    if (matchesAllTokens(haystack, tokens)) {
+      results.push({
+        kind: 'product',
+        id: `prod-${product.id}`,
+        targetId: `search-target-prod-${product.id}`,
+        title: product.name,
+        subtitle: product.category,
+        displaySection,
+        image: product.image,
+        price: product.price,
+        product,
+      });
+    }
+  }
+
+  for (const basket of BASKET_PRESETS) {
+    const includedText = basket.defaultProductIds
+      .map((pid) => CATALOG_PRODUCTS.find((p) => p.id === pid))
+      .filter((p): p is ProductItem => Boolean(p))
+      .map((p) => `${p.name} ${p.ingredients.join(' ')}`)
+      .join(' ');
+
+    const haystack = [
+      basket.title,
+      basket.subtitle,
+      basket.category,
+      'custom herbal basket combo save 30%',
+      includedText,
+      String(basket.price),
+      basket.image,
+    ].join(' ');
+
+    if (matchesAllTokens(haystack, tokens)) {
+      results.push({
+        kind: 'basket',
+        id: `basket-${basket.id}`,
+        targetId: `search-target-basket-${basket.id}`,
+        title: basket.title,
+        subtitle: basket.subtitle,
+        displaySection: 'Custom Herbal Baskets',
+        image: basket.image,
+        price: basket.price,
+        basket,
+      });
+    }
+  }
+
+  for (const upcoming of UPCOMING_PRODUCTS) {
+    const haystack = [
+      upcoming.name,
+      upcoming.subtitle,
+      upcoming.expectedRelease,
+      upcoming.benefits,
+      upcoming.ingredients.join(' '),
+      'upcoming coming soon new formulation',
+      upcoming.image,
+    ].join(' ');
+
+    if (matchesAllTokens(haystack, tokens)) {
+      results.push({
+        kind: 'upcoming',
+        id: `upcoming-${upcoming.id}`,
+        targetId: `search-target-upcoming-${upcoming.id}`,
+        title: upcoming.name,
+        subtitle: upcoming.expectedRelease,
+        displaySection: 'Upcoming Formulations',
+        image: upcoming.image,
+        upcoming,
+      });
+    }
+  }
+
+  for (const cat of HEALTH_CATEGORIES) {
+    const haystack = `${cat.label} health category ${cat.image}`;
+    if (matchesAllTokens(haystack, tokens)) {
+      results.push({
+        kind: 'category',
+        id: `cat-${cat.id}`,
+        targetId: getCategoryTargetId(cat.id),
+        title: cat.label,
+        subtitle: 'Health Category',
+        displaySection: 'Shop by Health Category',
+        image: cat.image,
+        categoryId: cat.id,
+      });
+    }
+  }
+
+  return results;
+}

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -22,6 +22,9 @@ import {
   BasketPreset,
   UpcomingProduct,
   HealthCategoryId,
+  SearchResultEntry,
+  searchSiteItems,
+  getCategoryTargetId,
 } from './data/catalog';
 import { SunburstBadge } from './components/Icons';
 import { Header } from './components/Header';
@@ -41,6 +44,8 @@ export default function App() {
   const [activeNavId, setActiveNavId] = useState('custom-baskets');
   const [selectedCategory, setSelectedCategory] = useState<HealthCategoryId>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeSearchMatchIdx, setActiveSearchMatchIdx] = useState(0);
+  const [highlightedTargetId, setHighlightedTargetId] = useState<string | null>(null);
 
   // Cart & Modals State
   const [cart, setCart] = useState<CartEntry[]>([]);
@@ -172,23 +177,65 @@ export default function App() {
     []
   );
 
+  const globalSearchResults = useMemo(
+    () => searchSiteItems(searchQuery),
+    [searchQuery]
+  );
+
+  const jumpToSearchResult = useCallback(
+    (entry: SearchResultEntry, index: number) => {
+      setSelectedCategory('all');
+      setActiveSearchMatchIdx(index);
+      setHighlightedTargetId(entry.targetId);
+      setTimeout(() => {
+        const el = document.getElementById(entry.targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 60);
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setHighlightedTargetId(null);
+      setActiveSearchMatchIdx(0);
+      return;
+    }
+    if (globalSearchResults.length === 0) {
+      setHighlightedTargetId(null);
+      setActiveSearchMatchIdx(0);
+      return;
+    }
+    const timer = setTimeout(() => {
+      jumpToSearchResult(globalSearchResults[0], 0);
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [searchQuery, globalSearchResults, jumpToSearchResult]);
+
+  const openSearchEntryModal = (entry: SearchResultEntry) => {
+    if (entry.kind === 'product') {
+      setActiveProduct(entry.product);
+    } else if (entry.kind === 'basket') {
+      setActiveBasketPreset(entry.basket);
+    } else if (entry.kind === 'upcoming') {
+      setActiveUpcoming(entry.upcoming);
+    } else {
+      handleSelectCategory(entry.categoryId);
+    }
+  };
+
   const displayedBestsellers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (selectedCategory === 'all' && !q) {
+    if (selectedCategory === 'all') {
       return CATALOG_PRODUCTS.filter((p) => p.section === 'bestseller');
     }
-    return CATALOG_PRODUCTS.filter((p) => {
-      const catMatch = selectedCategory === 'all' || p.category === selectedCategory;
-      const queryMatch =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.ingredients.some((i) => i.toLowerCase().includes(q));
-      return catMatch && queryMatch;
-    });
-  }, [selectedCategory, searchQuery]);
+    return CATALOG_PRODUCTS.filter((p) => p.category === selectedCategory);
+  }, [selectedCategory]);
 
   const currentHero = HERO_SLIDES[heroIndex];
+  const currentMatch =
+    globalSearchResults[activeSearchMatchIdx] ?? globalSearchResults[0] ?? null;
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#16241B]">
@@ -203,12 +250,123 @@ export default function App() {
         onResetHome={() => {
           setSelectedCategory('all');
           setSearchQuery('');
+          setHighlightedTargetId(null);
           setActiveNavId('custom-baskets');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        products={CATALOG_PRODUCTS}
-        onSelectProduct={(p) => setActiveProduct(p)}
+        onJumpToResult={(entry, idx) => jumpToSearchResult(entry, idx)}
+        onSubmitSearch={() => {
+          if (globalSearchResults.length > 0) {
+            const safeIdx =
+              activeSearchMatchIdx < globalSearchResults.length ? activeSearchMatchIdx : 0;
+            jumpToSearchResult(globalSearchResults[safeIdx], safeIdx);
+          }
+        }}
       />
+
+      {/* STICKY SEARCH MATCH NAVIGATOR — Shows current matched item & lets user step through matches on the page */}
+      {searchQuery.trim().length > 0 && (
+        <div className="sticky top-[132px] sm:top-[116px] z-30 bg-[#FAF4DF]/95 backdrop-blur-xs border-b-2 border-[#E5C143] shadow-sm">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            {currentMatch ? (
+              <>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={currentMatch.image}
+                    alt={currentMatch.title}
+                    referrerPolicy="no-referrer"
+                    className="w-9 h-9 rounded-md object-contain bg-white border border-stone-200 p-0.5 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-bold text-[#16241B] truncate">
+                      Showing {activeSearchMatchIdx + 1} of {globalSearchResults.length}:{' '}
+                      <span className="text-[#064E2B]">{currentMatch.title}</span>
+                    </p>
+                    <p className="text-[11px] text-stone-600 truncate">
+                      Section: {currentMatch.displaySection}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  {globalSearchResults.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const prevIdx =
+                            (activeSearchMatchIdx - 1 + globalSearchResults.length) %
+                            globalSearchResults.length;
+                          jumpToSearchResult(globalSearchResults[prevIdx], prevIdx);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-xs font-bold text-stone-800 cursor-pointer"
+                      >
+                        &larr; Prev
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextIdx =
+                            (activeSearchMatchIdx + 1) % globalSearchResults.length;
+                          jumpToSearchResult(globalSearchResults[nextIdx], nextIdx);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold cursor-pointer"
+                      >
+                        Next Match &rarr;
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openSearchEntryModal(currentMatch)}
+                    className="px-3 py-1.5 rounded-lg bg-[#E5C143] hover:bg-[#D8B135] text-[#112A1B] text-xs font-bold cursor-pointer"
+                  >
+                    {currentMatch.kind === 'basket'
+                      ? 'Customize'
+                      : currentMatch.kind === 'category'
+                      ? 'Filter Category'
+                      : 'Open Details'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    className="p-1.5 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="w-full flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs sm:text-sm font-semibold text-stone-800">
+                    &ldquo;{searchQuery.trim()}&rdquo; nahi mila — try:
+                  </span>
+                  {['Ispaghol', 'Majoon', 'Pain Oil', 'Kalonji', 'Basket'].map((term) => (
+                    <button
+                      key={term}
+                      type="button"
+                      onClick={() => setSearchQuery(term)}
+                      className="px-2.5 py-0.5 rounded-full bg-white border border-[#064E2B]/30 hover:bg-[#DCEEE1] text-[#064E2B] text-xs font-bold cursor-pointer"
+                    >
+                      {term}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-stone-300 text-xs font-bold text-stone-700 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Clear</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <main className="flex-1">
         {/* 1. HERO BANNER CAROUSEL — Ultra-HD emerald green hero matched to screenshot */}
@@ -320,12 +478,17 @@ export default function App() {
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 sm:gap-5">
               {HEALTH_CATEGORIES.map((cat) => {
                 const isSelected = selectedCategory === cat.id;
+                const targetId = getCategoryTargetId(cat.id);
+                const isSearchHighlighted = highlightedTargetId === targetId;
                 return (
                   <button
                     key={cat.id}
+                    id={targetId}
                     type="button"
                     onClick={() => handleSelectCategory(cat.id)}
-                    className="group flex flex-col items-center gap-2.5 focus:outline-none cursor-pointer"
+                    className={`group flex flex-col items-center gap-2.5 focus:outline-none cursor-pointer scroll-mt-44 rounded-xl p-1.5 transition-all ${
+                      isSearchHighlighted ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF]/60 shadow-lg scale-105' : ''
+                    }`}
                   >
                     <div
                       className={`w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden flex items-center justify-center transition-all ${
@@ -382,41 +545,48 @@ export default function App() {
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
-                  {bundleProducts.map((bundle) => (
-                    <div
-                      key={bundle.id}
-                      className="group flex flex-col items-start text-left"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setActiveProduct(bundle)}
-                        className="w-full aspect-[16/10] rounded-xl bg-[#F5F5F5] overflow-hidden flex items-center justify-center hover:ring-1 hover:ring-[#064E2B]/40 transition-all cursor-pointer"
+                  {bundleProducts.map((bundle) => {
+                    const targetId = `search-target-prod-${bundle.id}`;
+                    const isMatched = highlightedTargetId === targetId;
+                    return (
+                      <div
+                        key={bundle.id}
+                        id={targetId}
+                        className={`group flex flex-col items-start text-left scroll-mt-44 rounded-xl p-1 transition-all ${
+                          isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF]/60 shadow-lg scale-[1.02]' : ''
+                        }`}
                       >
-                        <img
-                          src={bundle.image}
-                          alt={bundle.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                        />
-                      </button>
-                      <div className="flex items-center gap-0.5 mt-2 text-amber-400">
-                        {[...Array(5)].map((_, idx) => (
-                          <Star key={idx} className="w-3 h-3 fill-current" />
-                        ))}
-                        <span className="text-[11px] text-stone-600 ml-1 tabular-nums">
-                          {bundle.subtitle}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveProduct(bundle)}
+                          className="w-full aspect-[16/10] rounded-xl bg-[#F5F5F5] overflow-hidden flex items-center justify-center hover:ring-1 hover:ring-[#064E2B]/40 transition-all cursor-pointer"
+                        >
+                          <img
+                            src={bundle.image}
+                            alt={bundle.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          />
+                        </button>
+                        <div className="flex items-center gap-0.5 mt-2 text-amber-400">
+                          {[...Array(5)].map((_, idx) => (
+                            <Star key={idx} className="w-3 h-3 fill-current" />
+                          ))}
+                          <span className="text-[11px] text-stone-600 ml-1 tabular-nums">
+                            {bundle.subtitle}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => addProductToCart(bundle, 1)}
+                          className="mt-0.5 text-sm sm:text-base font-extrabold text-[#16241B] hover:text-[#064E2B] tabular-nums cursor-pointer"
+                          title="Click to add bundle to cart"
+                        >
+                          PKR {bundle.price.toLocaleString()}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => addProductToCart(bundle, 1)}
-                        className="mt-0.5 text-sm sm:text-base font-extrabold text-[#16241B] hover:text-[#064E2B] tabular-nums cursor-pointer"
-                        title="Click to add bundle to cart"
-                      >
-                        PKR {bundle.price.toLocaleString()}
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
@@ -435,40 +605,47 @@ export default function App() {
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
-                  {superDealProducts.map((deal) => (
-                    <div
-                      key={deal.id}
-                      className="group flex flex-col items-start text-left"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setActiveProduct(deal)}
-                        className="w-full aspect-[16/10] rounded-xl bg-[#F5F5F5] overflow-hidden flex items-center justify-center hover:ring-1 hover:ring-[#064E2B]/40 transition-all cursor-pointer"
+                  {superDealProducts.map((deal) => {
+                    const targetId = `search-target-prod-${deal.id}`;
+                    const isMatched = highlightedTargetId === targetId;
+                    return (
+                      <div
+                        key={deal.id}
+                        id={targetId}
+                        className={`group flex flex-col items-start text-left scroll-mt-44 rounded-xl p-1 transition-all ${
+                          isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF]/60 shadow-lg scale-[1.02]' : ''
+                        }`}
                       >
-                        <img
-                          src={deal.image}
-                          alt={deal.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                        />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => addProductToCart(deal, 1)}
-                        className="mt-2.5 flex flex-wrap items-baseline gap-1.5 cursor-pointer"
-                        title="Click to add SuperDeal to cart"
-                      >
-                        <span className="text-sm sm:text-base font-extrabold text-[#16241B] hover:text-[#064E2B] tabular-nums">
-                          Rs. {deal.price.toLocaleString()}
-                        </span>
-                        {deal.originalPrice && (
-                          <span className="text-xs text-stone-500 line-through tabular-nums">
-                            PKR {deal.originalPrice.toLocaleString()}
+                        <button
+                          type="button"
+                          onClick={() => setActiveProduct(deal)}
+                          className="w-full aspect-[16/10] rounded-xl bg-[#F5F5F5] overflow-hidden flex items-center justify-center hover:ring-1 hover:ring-[#064E2B]/40 transition-all cursor-pointer"
+                        >
+                          <img
+                            src={deal.image}
+                            alt={deal.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => addProductToCart(deal, 1)}
+                          className="mt-2.5 flex flex-wrap items-baseline gap-1.5 cursor-pointer"
+                          title="Click to add SuperDeal to cart"
+                        >
+                          <span className="text-sm sm:text-base font-extrabold text-[#16241B] hover:text-[#064E2B] tabular-nums">
+                            Rs. {deal.price.toLocaleString()}
                           </span>
-                        )}
-                      </button>
-                    </div>
-                  ))}
+                          {deal.originalPrice && (
+                            <span className="text-xs text-stone-500 line-through tabular-nums">
+                              PKR {deal.originalPrice.toLocaleString()}
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -483,38 +660,45 @@ export default function App() {
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
-              {BASKET_PRESETS.map((basket) => (
-                <div
-                  key={basket.id}
-                  className="bg-white rounded-2xl p-1 shadow-md hover:shadow-lg transition-shadow flex flex-col"
-                >
-                  <div className="rounded-xl overflow-hidden bg-[#FAF7F0] flex flex-col flex-1">
-                    <div className="w-full aspect-[678/320] overflow-hidden bg-[#FAF3E3]">
-                      <img
-                        src={basket.image}
-                        alt={basket.title}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="px-4 pt-3 pb-4 text-center flex flex-col items-center justify-between flex-1">
-                      <h3 className="text-sm sm:text-[15px] font-bold text-[#143D28] leading-snug">
-                        {basket.title}
-                      </h3>
-                      <p className="text-lg sm:text-xl font-extrabold text-[#064E2B] mt-1 mb-2.5 tabular-nums">
-                        Rs. {basket.price.toLocaleString()}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setActiveBasketPreset(basket)}
-                        className="px-8 py-2.5 rounded-xl bg-[#04522E] hover:bg-[#034224] text-white text-sm font-bold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        Customize Basket
-                      </button>
+              {BASKET_PRESETS.map((basket) => {
+                const targetId = `search-target-basket-${basket.id}`;
+                const isMatched = highlightedTargetId === targetId;
+                return (
+                  <div
+                    key={basket.id}
+                    id={targetId}
+                    className={`bg-white rounded-2xl p-1 shadow-md hover:shadow-lg transition-all flex flex-col scroll-mt-44 ${
+                      isMatched ? 'ring-4 ring-[#E5C143] shadow-xl scale-[1.02]' : ''
+                    }`}
+                  >
+                    <div className="rounded-xl overflow-hidden bg-[#FAF7F0] flex flex-col flex-1">
+                      <div className="w-full aspect-[678/320] overflow-hidden bg-[#FAF3E3]">
+                        <img
+                          src={basket.image}
+                          alt={basket.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="px-4 pt-3 pb-4 text-center flex flex-col items-center justify-between flex-1">
+                        <h3 className="text-sm sm:text-[15px] font-bold text-[#143D28] leading-snug">
+                          {basket.title}
+                        </h3>
+                        <p className="text-lg sm:text-xl font-extrabold text-[#064E2B] mt-1 mb-2.5 tabular-nums">
+                          Rs. {basket.price.toLocaleString()}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setActiveBasketPreset(basket)}
+                          className="px-8 py-2.5 rounded-xl bg-[#04522E] hover:bg-[#034224] text-white text-sm font-bold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          Customize Basket
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
@@ -565,26 +749,33 @@ export default function App() {
                   <div className="w-14 h-1 rounded-full bg-[#68B030] mt-1" />
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {bulkProducts.map((pack) => (
-                    <button
-                      key={pack.id}
-                      type="button"
-                      onClick={() => setActiveProduct(pack)}
-                      className="group flex flex-col items-center text-center cursor-pointer"
-                    >
-                      <div className="w-full aspect-square rounded-xl border border-stone-100 bg-[#F3F3F3] overflow-hidden flex items-center justify-center group-hover:border-[#064E2B]/40 transition-colors">
-                        <img
-                          src={pack.image}
-                          alt={pack.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                        />
-                      </div>
-                      <span className="mt-2 text-xs font-extrabold text-[#16241B] tabular-nums">
-                        PKR {pack.price.toLocaleString()}
-                      </span>
-                    </button>
-                  ))}
+                  {bulkProducts.map((pack) => {
+                    const targetId = `search-target-prod-${pack.id}`;
+                    const isMatched = highlightedTargetId === targetId;
+                    return (
+                      <button
+                        key={pack.id}
+                        id={targetId}
+                        type="button"
+                        onClick={() => setActiveProduct(pack)}
+                        className={`group flex flex-col items-center text-center cursor-pointer scroll-mt-44 rounded-xl p-1 transition-all ${
+                          isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF] shadow-lg scale-105' : ''
+                        }`}
+                      >
+                        <div className="w-full aspect-square rounded-xl border border-stone-100 bg-[#F3F3F3] overflow-hidden flex items-center justify-center group-hover:border-[#064E2B]/40 transition-colors">
+                          <img
+                            src={pack.image}
+                            alt={pack.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          />
+                        </div>
+                        <span className="mt-2 text-xs font-extrabold text-[#16241B] tabular-nums">
+                          PKR {pack.price.toLocaleString()}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -597,26 +788,33 @@ export default function App() {
                   <div className="w-14 h-1 rounded-full bg-[#68B030] mt-1" />
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {refillProducts.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setActiveProduct(item)}
-                      className="group flex flex-col items-center text-center cursor-pointer"
-                    >
-                      <div className="w-full aspect-square rounded-xl border border-stone-100 bg-[#F3F3F3] overflow-hidden flex items-center justify-center group-hover:border-[#064E2B]/40 transition-colors">
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                        />
-                      </div>
-                      <span className="mt-2 text-[11px] font-bold text-[#16241B] leading-tight line-clamp-1 tabular-nums">
-                        {item.badgeLabel || item.name}
-                      </span>
-                    </button>
-                  ))}
+                  {refillProducts.map((item) => {
+                    const targetId = `search-target-prod-${item.id}`;
+                    const isMatched = highlightedTargetId === targetId;
+                    return (
+                      <button
+                        key={item.id}
+                        id={targetId}
+                        type="button"
+                        onClick={() => setActiveProduct(item)}
+                        className={`group flex flex-col items-center text-center cursor-pointer scroll-mt-44 rounded-xl p-1 transition-all ${
+                          isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF] shadow-lg scale-105' : ''
+                        }`}
+                      >
+                        <div className="w-full aspect-square rounded-xl border border-stone-100 bg-[#F3F3F3] overflow-hidden flex items-center justify-center group-hover:border-[#064E2B]/40 transition-colors">
+                          <img
+                            src={item.image}
+                            alt={item.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          />
+                        </div>
+                        <span className="mt-2 text-[11px] font-bold text-[#16241B] leading-tight line-clamp-1 tabular-nums">
+                          {item.badgeLabel || item.name}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -630,21 +828,14 @@ export default function App() {
               <h2 className="text-xl sm:text-2xl font-bold text-center text-[#16241B]">
                 Bestselling Herbal Products &amp; Flash Offers
               </h2>
-              {(selectedCategory !== 'all' || searchQuery.trim() !== '') && (
+              {selectedCategory !== 'all' && (
                 <div className="flex items-center gap-2 text-xs text-stone-600">
                   <span>
-                    Showing{' '}
-                    <strong className="text-[#064E2B]">
-                      {selectedCategory !== 'all' ? selectedCategory : 'Search Results'}
-                    </strong>
-                    {searchQuery.trim() ? ` matching "${searchQuery}"` : ''} ({displayedBestsellers.length})
+                    Showing <strong className="text-[#064E2B]">{selectedCategory}</strong> ({displayedBestsellers.length})
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedCategory('all');
-                      setSearchQuery('');
-                    }}
+                    onClick={() => setSelectedCategory('all')}
                     className="px-2.5 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-stone-800 font-semibold cursor-pointer"
                   >
                     Show All
@@ -671,67 +862,79 @@ export default function App() {
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 sm:gap-4">
-                {displayedBestsellers.map((product) => (
-                  <div
-                    key={product.id}
-                    className="bg-white rounded-xl border border-stone-200/90 p-2.5 flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition-all"
-                  >
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveProduct(product)}
-                        className="relative w-full h-28 flex items-center justify-center rounded-lg bg-[#F6F6F6] overflow-hidden mb-2.5 cursor-pointer"
-                      >
-                        {product.discountBadge && (
-                          <span className="absolute top-1.5 left-1.5 z-10 px-2 py-0.5 rounded-full bg-[#E45753] text-white text-[10px] font-bold tracking-tight shadow-xs">
-                            {product.discountBadge}
-                          </span>
-                        )}
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          referrerPolicy="no-referrer"
-                          className="max-h-full max-w-full object-contain"
-                        />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setActiveProduct(product)}
-                        className="text-left w-full cursor-pointer"
-                      >
-                        <h3 className="text-xs sm:text-[13px] font-bold text-[#16241B] leading-snug line-clamp-2 min-h-[2.3em] hover:text-[#064E2B]">
-                          {product.name}
-                        </h3>
-                      </button>
-
-                      <div className="flex items-center gap-0.5 text-amber-400 my-1.5">
-                        {[...Array(5)].map((_, idx) => (
-                          <Star key={idx} className="w-3 h-3 fill-current" />
-                        ))}
-                      </div>
-
-                      <div className="flex flex-wrap items-baseline gap-1.5 mb-2.5">
-                        <span className="text-sm font-extrabold text-[#16241B] tabular-nums">
-                          Rs. {product.price.toLocaleString()}
-                        </span>
-                        {product.originalPrice && (
-                          <span className="text-[11px] text-stone-400 line-through tabular-nums">
-                            PKR {product.originalPrice.toLocaleString()}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => addProductToCart(product, 1)}
-                      className="w-full py-2 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                {displayedBestsellers.map((product) => {
+                  const targetId =
+                    product.section === 'bestseller'
+                      ? `search-target-prod-${product.id}`
+                      : `search-target-filtered-${product.id}`;
+                  const isMatched = highlightedTargetId === targetId;
+                  return (
+                    <div
+                      key={product.id}
+                      id={targetId}
+                      className={`bg-white rounded-xl border p-2.5 flex flex-col justify-between transition-all scroll-mt-44 ${
+                        isMatched
+                          ? 'border-[#E5C143] ring-4 ring-[#E5C143] shadow-xl scale-[1.03]'
+                          : 'border-stone-200/90 hover:shadow-md hover:-translate-y-0.5'
+                      }`}
                     >
-                      Add to Cart
-                    </button>
-                  </div>
-                ))}
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveProduct(product)}
+                          className="relative w-full h-28 flex items-center justify-center rounded-lg bg-[#F6F6F6] overflow-hidden mb-2.5 cursor-pointer"
+                        >
+                          {product.discountBadge && (
+                            <span className="absolute top-1.5 left-1.5 z-10 px-2 py-0.5 rounded-full bg-[#E45753] text-white text-[10px] font-bold tracking-tight shadow-xs">
+                              {product.discountBadge}
+                            </span>
+                          )}
+                          <img
+                            src={product.image}
+                            alt={product.name}
+                            referrerPolicy="no-referrer"
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setActiveProduct(product)}
+                          className="text-left w-full cursor-pointer"
+                        >
+                          <h3 className="text-xs sm:text-[13px] font-bold text-[#16241B] leading-snug line-clamp-2 min-h-[2.3em] hover:text-[#064E2B]">
+                            {product.name}
+                          </h3>
+                        </button>
+
+                        <div className="flex items-center gap-0.5 text-amber-400 my-1.5">
+                          {[...Array(5)].map((_, idx) => (
+                            <Star key={idx} className="w-3 h-3 fill-current" />
+                          ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-baseline gap-1.5 mb-2.5">
+                          <span className="text-sm font-extrabold text-[#16241B] tabular-nums">
+                            Rs. {product.price.toLocaleString()}
+                          </span>
+                          {product.originalPrice && (
+                            <span className="text-[11px] text-stone-400 line-through tabular-nums">
+                              PKR {product.originalPrice.toLocaleString()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => addProductToCart(product, 1)}
+                        className="w-full py-2 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        Add to Cart
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -748,33 +951,42 @@ export default function App() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-              {UPCOMING_PRODUCTS.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-[#E5CE8B] rounded-xl p-3.5 border border-[#D8BF76] flex items-center gap-4 shadow-xs"
-                >
-                  <div className="w-24 h-24 rounded-lg bg-white p-2 flex items-center justify-center shrink-0">
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      referrerPolicy="no-referrer"
-                      className="max-h-full max-w-full object-contain"
-                    />
+              {UPCOMING_PRODUCTS.map((item) => {
+                const targetId = `search-target-upcoming-${item.id}`;
+                const isMatched = highlightedTargetId === targetId;
+                return (
+                  <div
+                    key={item.id}
+                    id={targetId}
+                    className={`bg-[#E5CE8B] rounded-xl p-3.5 border flex items-center gap-4 shadow-xs scroll-mt-44 transition-all ${
+                      isMatched
+                        ? 'border-[#064E2B] ring-4 ring-[#064E2B] shadow-xl scale-[1.02]'
+                        : 'border-[#D8BF76]'
+                    }`}
+                  >
+                    <div className="w-24 h-24 rounded-lg bg-white p-2 flex items-center justify-center shrink-0">
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        referrerPolicy="no-referrer"
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-2.5">
+                      <h3 className="text-sm font-bold text-[#16241B] leading-snug">
+                        {item.name}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveUpcoming(item)}
+                        className="w-full sm:w-auto px-6 py-2 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        Know More
+                      </button>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1 space-y-2.5">
-                    <h3 className="text-sm font-bold text-[#16241B] leading-snug">
-                      {item.name}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setActiveUpcoming(item)}
-                      className="w-full sm:w-auto px-6 py-2 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
-                    >
-                      Know More
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
