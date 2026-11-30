@@ -22,6 +22,7 @@ import {
   BasketPreset,
   UpcomingProduct,
   HealthCategoryId,
+  PageAction,
   SearchResultEntry,
   searchSiteItems,
   getCategoryTargetId,
@@ -182,10 +183,72 @@ export default function App() {
     [searchQuery]
   );
 
+  const openPageAction = useCallback((action: PageAction) => {
+    if (action.type === 'scroll') {
+      setHighlightedTargetId(action.sectionId);
+      setTimeout(() => {
+        const el = document.getElementById(action.sectionId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 60);
+      return;
+    }
+    switch (action.modal) {
+      case 'blog':
+        setBlogOpen(true);
+        break;
+      case 'consult':
+        setRemedyOpen(true);
+        break;
+      case 'cart':
+        setCartOpen(true);
+        break;
+      case 'whatsapp':
+        setWhatsappOpen(true);
+        break;
+      case 'about':
+        setInfoModal({
+          title: 'About MrHerbal',
+          body: 'MrHerbal is a traditional Unani dispensary offering 500+ classical herbal formulations prepared from clean, raw botanicals, wildflower honey, and traditional copper-still distillates.',
+        });
+        break;
+      case 'policies':
+        setInfoModal({
+          title: 'Our Policies',
+          body: '100% authentic herbal sourcing, sealed hygienic packaging, transparent Cash on Delivery terms, and strict patient confidentiality during Hakeem consultations.',
+        });
+        break;
+      case 'faqs':
+        setInfoModal({
+          title: 'Frequently Asked Questions',
+          body: 'All MrHerbal remedies are 100% herbal. Orders above Rs. 2,000 qualify for free nationwide Cash on Delivery within 2–4 working days.',
+        });
+        break;
+      case 'shipping':
+        setInfoModal({
+          title: 'Shipping & Returns',
+          body: 'Parcels are sealed and dispatched within 24 hours. Cash on Delivery is available nationwide, with easy 7-day replacement for any transit damage.',
+        });
+        break;
+    }
+  }, []);
+
   const jumpToSearchResult = useCallback(
-    (entry: SearchResultEntry, index: number) => {
+    (entry: SearchResultEntry, index: number, triggerPageOpen = false) => {
       setSelectedCategory('all');
       setActiveSearchMatchIdx(index);
+      if (entry.kind === 'page') {
+        if (entry.pageAction.type === 'scroll') {
+          openPageAction(entry.pageAction);
+        } else if (triggerPageOpen) {
+          setHighlightedTargetId(null);
+          openPageAction(entry.pageAction);
+        } else {
+          setHighlightedTargetId(null);
+        }
+        return;
+      }
       setHighlightedTargetId(entry.targetId);
       setTimeout(() => {
         const el = document.getElementById(entry.targetId);
@@ -194,7 +257,7 @@ export default function App() {
         }
       }, 60);
     },
-    []
+    [openPageAction]
   );
 
   useEffect(() => {
@@ -209,13 +272,15 @@ export default function App() {
       return;
     }
     const timer = setTimeout(() => {
-      jumpToSearchResult(globalSearchResults[0], 0);
+      jumpToSearchResult(globalSearchResults[0], 0, false);
     }, 320);
     return () => clearTimeout(timer);
   }, [searchQuery, globalSearchResults, jumpToSearchResult]);
 
   const openSearchEntryModal = (entry: SearchResultEntry) => {
-    if (entry.kind === 'product') {
+    if (entry.kind === 'page') {
+      openPageAction(entry.pageAction);
+    } else if (entry.kind === 'product') {
       setActiveProduct(entry.product);
     } else if (entry.kind === 'basket') {
       setActiveBasketPreset(entry.basket);
@@ -254,12 +319,12 @@ export default function App() {
           setActiveNavId('custom-baskets');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        onJumpToResult={(entry, idx) => jumpToSearchResult(entry, idx)}
+        onJumpToResult={(entry, idx) => jumpToSearchResult(entry, idx, true)}
         onSubmitSearch={() => {
           if (globalSearchResults.length > 0) {
             const safeIdx =
               activeSearchMatchIdx < globalSearchResults.length ? activeSearchMatchIdx : 0;
-            jumpToSearchResult(globalSearchResults[safeIdx], safeIdx);
+            jumpToSearchResult(globalSearchResults[safeIdx], safeIdx, true);
           }
         }}
       />
@@ -297,7 +362,7 @@ export default function App() {
                           const prevIdx =
                             (activeSearchMatchIdx - 1 + globalSearchResults.length) %
                             globalSearchResults.length;
-                          jumpToSearchResult(globalSearchResults[prevIdx], prevIdx);
+                          jumpToSearchResult(globalSearchResults[prevIdx], prevIdx, true);
                         }}
                         className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-xs font-bold text-stone-800 cursor-pointer"
                       >
@@ -308,7 +373,7 @@ export default function App() {
                         onClick={() => {
                           const nextIdx =
                             (activeSearchMatchIdx + 1) % globalSearchResults.length;
-                          jumpToSearchResult(globalSearchResults[nextIdx], nextIdx);
+                          jumpToSearchResult(globalSearchResults[nextIdx], nextIdx, true);
                         }}
                         className="px-2.5 py-1.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold cursor-pointer"
                       >
@@ -321,7 +386,9 @@ export default function App() {
                     onClick={() => openSearchEntryModal(currentMatch)}
                     className="px-3 py-1.5 rounded-lg bg-[#E5C143] hover:bg-[#D8B135] text-[#112A1B] text-xs font-bold cursor-pointer"
                   >
-                    {currentMatch.kind === 'basket'
+                    {currentMatch.kind === 'page'
+                      ? 'Open Page'
+                      : currentMatch.kind === 'basket'
                       ? 'Customize'
                       : currentMatch.kind === 'category'
                       ? 'Filter Category'
@@ -371,8 +438,9 @@ export default function App() {
       <main className="flex-1">
         {/* 1. HERO BANNER CAROUSEL — Ultra-HD emerald green hero matched to screenshot */}
         <section
+          id="hero-section"
           aria-label="Featured herbal promotion"
-          className="relative bg-gradient-to-r from-[#04541B] via-[#086E24] to-[#055A1E] text-white overflow-hidden"
+          className="relative bg-gradient-to-r from-[#04541B] via-[#086E24] to-[#055A1E] text-white overflow-hidden scroll-mt-40"
         >
           <div className="max-w-7xl mx-auto px-10 sm:px-14 lg:px-16 pt-6 pb-4 sm:pt-8 sm:pb-5 relative">
             {/* Left Carousel Arrow */}
@@ -469,7 +537,12 @@ export default function App() {
         </section>
 
         {/* 2. SHOP BY HEALTH CATEGORY */}
-        <section className="bg-white py-8 sm:py-10">
+        <section
+          id="categories-section"
+          className={`bg-white py-8 sm:py-10 scroll-mt-40 transition-all ${
+            highlightedTargetId === 'categories-section' ? 'ring-4 ring-[#E5C143] ring-inset' : ''
+          }`}
+        >
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <h2 className="text-xl sm:text-2xl font-bold text-center text-[#16241B] mb-7">
               Shop by Health Category
@@ -519,7 +592,12 @@ export default function App() {
         </section>
 
         {/* 3. TODAY'S DEALS (Bundle Deals + SuperDeals) */}
-        <section id="todays-deals" className="bg-[#FAF4DF] py-8 sm:py-10">
+        <section
+          id="todays-deals"
+          className={`bg-[#FAF4DF] py-8 sm:py-10 scroll-mt-40 transition-all ${
+            highlightedTargetId === 'todays-deals' ? 'ring-4 ring-[#064E2B] ring-inset' : ''
+          }`}
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-center gap-4 mb-6">
               <span className="hidden sm:block h-[1.5px] w-36 bg-[#E5C143]" />
@@ -653,7 +731,12 @@ export default function App() {
         </section>
 
         {/* 4. BUILD YOUR CUSTOM HERBAL BASKET — PICK ANY 3 & SAVE 30% */}
-        <section id="custom-baskets" className="bg-[#C3E7D0] py-8 sm:py-10">
+        <section
+          id="custom-baskets"
+          className={`bg-[#C3E7D0] py-8 sm:py-10 scroll-mt-40 transition-all ${
+            highlightedTargetId === 'custom-baskets' ? 'ring-4 ring-[#064E2B] ring-inset' : ''
+          }`}
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <h2 className="text-xl sm:text-2xl font-bold text-center text-[#0F3822] mb-6 text-balance">
               Build Your Custom Herbal Basket — Pick Any 3 &amp; Save 30%
@@ -741,7 +824,12 @@ export default function App() {
             {/* Bulk Saver Herbs Hub + Buy Again / Monthly Refills */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 text-[#16241B]">
               {/* Left White Card: Bulk Saver Herbs Hub */}
-              <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-md">
+              <div
+                id="bulk-herbs-hub"
+                className={`bg-white rounded-2xl p-4 sm:p-5 shadow-md scroll-mt-40 transition-all ${
+                  highlightedTargetId === 'bulk-herbs-hub' ? 'ring-4 ring-[#E5C143]' : ''
+                }`}
+              >
                 <div className="mb-3.5">
                   <h3 className="text-base sm:text-lg font-extrabold text-[#0C3B23]">
                     Bulk Saver Herbs Hub
@@ -780,7 +868,12 @@ export default function App() {
               </div>
 
               {/* Right White Card: Buy Again / Monthly Refills */}
-              <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-md">
+              <div
+                id="monthly-refills"
+                className={`bg-white rounded-2xl p-4 sm:p-5 shadow-md scroll-mt-40 transition-all ${
+                  highlightedTargetId === 'monthly-refills' ? 'ring-4 ring-[#E5C143]' : ''
+                }`}
+              >
                 <div className="mb-3.5">
                   <h3 className="text-base sm:text-lg font-extrabold text-[#0C3B23]">
                     Buy Again / Monthly Refills
@@ -822,7 +915,12 @@ export default function App() {
         </section>
 
         {/* 6. BESTSELLING HERBAL PRODUCTS & FLASH OFFERS */}
-        <section id="bestsellers-section" className="bg-white py-9 sm:py-11">
+        <section
+          id="bestsellers-section"
+          className={`bg-white py-9 sm:py-11 scroll-mt-40 transition-all ${
+            highlightedTargetId === 'bestsellers-section' ? 'ring-4 ring-[#E5C143] ring-inset' : ''
+          }`}
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col items-center mb-6 gap-2">
               <h2 className="text-xl sm:text-2xl font-bold text-center text-[#16241B]">
@@ -941,7 +1039,12 @@ export default function App() {
         </section>
 
         {/* 7. UPCOMING HERBAL FORMULATIONS (COMING SOON) */}
-        <section className="bg-[#EFE1B4] py-9 sm:py-10">
+        <section
+          id="upcoming-section"
+          className={`bg-[#EFE1B4] py-9 sm:py-10 scroll-mt-40 transition-all ${
+            highlightedTargetId === 'upcoming-section' ? 'ring-4 ring-[#064E2B] ring-inset' : ''
+          }`}
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-6">
               <h2 className="text-xl sm:text-2xl font-bold text-[#16241B]">
@@ -993,7 +1096,12 @@ export default function App() {
       </main>
 
       {/* 8. FOOTER — exact columns and extracted MrHerbal logo */}
-      <footer className="bg-[#064E2B] text-white py-9">
+      <footer
+        id="footer-section"
+        className={`bg-[#064E2B] text-white py-9 scroll-mt-40 transition-all ${
+          highlightedTargetId === 'footer-section' ? 'ring-4 ring-[#E5C143] ring-inset' : ''
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 items-start">
             {/* Brand Column */}

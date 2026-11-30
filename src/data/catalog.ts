@@ -578,7 +578,31 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
 ];
 
+export type PageModalType =
+  | 'blog'
+  | 'consult'
+  | 'cart'
+  | 'whatsapp'
+  | 'about'
+  | 'policies'
+  | 'faqs'
+  | 'shipping';
+
+export type PageAction =
+  | { type: 'scroll'; sectionId: string }
+  | { type: 'modal'; modal: PageModalType };
+
 export type SearchResultEntry =
+  | {
+      kind: 'page';
+      id: string;
+      targetId: string;
+      title: string;
+      subtitle: string;
+      displaySection: string;
+      image: string;
+      pageAction: PageAction;
+    }
   | {
       kind: 'product';
       id: string;
@@ -622,6 +646,152 @@ export type SearchResultEntry =
       categoryId: Exclude<HealthCategoryId, 'all'>;
     };
 
+export const SITE_PAGES: {
+  id: string;
+  title: string;
+  subtitle: string;
+  keywords: string;
+  image: string;
+  pageAction: PageAction;
+}[] = [
+  {
+    id: 'page-home',
+    title: 'Home Page',
+    subtitle: 'MrHerbal Storefront & Hero Banner',
+    keywords: 'home main page top storefront hero banner mrherbal',
+    image: '/assets/extracted/logo_mark_transparent.png',
+    pageAction: { type: 'scroll', sectionId: 'hero-section' },
+  },
+  {
+    id: 'page-about',
+    title: 'About Us',
+    subtitle: 'About MrHerbal Unani Dispensary',
+    keywords: 'about us about page company story mrherbal unani',
+    image: '/assets/extracted/logo_mark_transparent.png',
+    pageAction: { type: 'modal', modal: 'about' },
+  },
+  {
+    id: 'page-contact',
+    title: 'Contact Us / WhatsApp Order',
+    subtitle: 'Direct Helpline & WhatsApp Support',
+    keywords: 'contact us contact page whatsapp support helpline message',
+    image: '/assets/extracted/logo_mark_transparent.png',
+    pageAction: { type: 'modal', modal: 'whatsapp' },
+  },
+  {
+    id: 'page-blog',
+    title: 'Blog & Hikmat Guides',
+    subtitle: 'Herbal Articles & Wellness Guides',
+    keywords: 'blog page articles hikmat guides reading health tips',
+    image: '/assets/extracted/logo_mark_transparent.png',
+    pageAction: { type: 'modal', modal: 'blog' },
+  },
+  {
+    id: 'page-consult',
+    title: 'Hakeem Consult / Remedy Session',
+    subtitle: 'Book Free Herbal Consultation',
+    keywords: 'hakeem consult consultation remedy session doctor appointment book page',
+    image: '/assets/extracted/logo_mark_transparent.png',
+    pageAction: { type: 'modal', modal: 'consult' },
+  },
+  {
+    id: 'page-cart',
+    title: 'Shopping Cart & Checkout',
+    subtitle: 'View Cart & Cash on Delivery Checkout',
+    keywords: 'cart page shopping cart checkout bag order summary',
+    image: '/assets/extracted/logo_mark_transparent.png',
+    pageAction: { type: 'modal', modal: 'cart' },
+  },
+  {
+    id: 'page-faqs',
+    title: 'FAQs',
+    subtitle: 'Frequently Asked Questions',
+    keywords: 'faqs faq questions answers help page',
+    image: '/assets/extracted/logo_mark_transparent.png',
+    pageAction: { type: 'modal', modal: 'faqs' },
+  },
+  {
+    id: 'page-shipping',
+    title: 'Shipping & Returns',
+    subtitle: 'Delivery Times & 7-Day Replacement',
+    keywords: 'shipping returns delivery cash on delivery cod page',
+    image: '/assets/extracted/logo_mark_transparent.png',
+    pageAction: { type: 'modal', modal: 'shipping' },
+  },
+  {
+    id: 'page-policies',
+    title: 'Our Policies',
+    subtitle: 'Quality Guarantee & Privacy Terms',
+    keywords: 'our policies policy privacy terms guarantee page',
+    image: '/assets/extracted/logo_mark_transparent.png',
+    pageAction: { type: 'modal', modal: 'policies' },
+  },
+  {
+    id: 'page-categories',
+    title: 'Shop by Health Category',
+    subtitle: 'Browse All 6 Health Categories',
+    keywords: 'health categories category page shop by health',
+    image: '/assets/extracted/cat_1.png',
+    pageAction: { type: 'scroll', sectionId: 'categories-section' },
+  },
+  {
+    id: 'page-deals',
+    title: "Today's Deals (Bundle Deals & SuperDeals)",
+    subtitle: 'Combo Deals & Up to 50% Off',
+    keywords: "todays deals today's deals bundle deals superdeals combo deals page",
+    image: '/assets/extracted/bundle_1.png',
+    pageAction: { type: 'scroll', sectionId: 'todays-deals' },
+  },
+  {
+    id: 'page-baskets',
+    title: 'Custom Baskets',
+    subtitle: 'Build Your Custom Herbal Basket — Save 30%',
+    keywords: 'custom baskets custom herbal basket page build yours pick any 3',
+    image: '/assets/extracted/basket_1.png',
+    pageAction: { type: 'scroll', sectionId: 'custom-baskets' },
+  },
+  {
+    id: 'page-bulk',
+    title: 'Bulk Saver Herbs Hub',
+    subtitle: 'Jari Bootiyan & Value Raw Herb Packs',
+    keywords: 'bulk saver herbs hub jari bootiyan raw herbs page',
+    image: '/assets/extracted/bulk_1.png',
+    pageAction: { type: 'scroll', sectionId: 'bulk-herbs-hub' },
+  },
+  {
+    id: 'page-refills',
+    title: 'Buy Again / Monthly Refills',
+    subtitle: 'Quick Monthly Herbal Refills',
+    keywords: 'buy again monthly refills page reorder',
+    image: '/assets/extracted/refill_1.png',
+    pageAction: { type: 'scroll', sectionId: 'monthly-refills' },
+  },
+  {
+    id: 'page-bestsellers',
+    title: 'Bestselling Herbal Products & Flash Offers',
+    subtitle: 'All Herbal Remedies & Flash Discounts',
+    keywords: 'bestselling herbal products flash offers herbal remedies bestsellers shop page',
+    image: '/assets/extracted/best_1.png',
+    pageAction: { type: 'scroll', sectionId: 'bestsellers-section' },
+  },
+  {
+    id: 'page-upcoming',
+    title: 'Upcoming Herbal Formulations',
+    subtitle: 'Coming Soon Remedies',
+    keywords: 'upcoming herbal formulations coming soon new launches page',
+    image: '/assets/extracted/upcoming_1.png',
+    pageAction: { type: 'scroll', sectionId: 'upcoming-section' },
+  },
+  {
+    id: 'page-newsletter',
+    title: 'Newsletter & Footer',
+    subtitle: 'Subscribe & Quick Links',
+    keywords: 'newsletter subscribe footer links page',
+    image: '/assets/extracted/logo_mark_transparent.png',
+    pageAction: { type: 'scroll', sectionId: 'footer-section' },
+  },
+];
+
 export function getCategoryTargetId(categoryId: string): string {
   return `search-target-cat-${categoryId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 }
@@ -638,6 +808,23 @@ export function searchSiteItems(query: string): SearchResultEntry[] {
   if (tokens.length === 0) return [];
 
   const results: SearchResultEntry[] = [];
+
+  for (const page of SITE_PAGES) {
+    const haystack = `${page.title} ${page.subtitle} ${page.keywords}`;
+    if (matchesAllTokens(haystack, tokens)) {
+      results.push({
+        kind: 'page',
+        id: page.id,
+        targetId:
+          page.pageAction.type === 'scroll' ? page.pageAction.sectionId : 'top',
+        title: page.title,
+        subtitle: page.subtitle,
+        displaySection: page.pageAction.type === 'modal' ? 'Open Page' : 'Page Section',
+        image: page.image,
+        pageAction: page.pageAction,
+      });
+    }
+  }
 
   for (const product of CATALOG_PRODUCTS) {
     const displaySection =
