@@ -1,0 +1,579 @@
+export type HealthCategoryId =
+  | 'all'
+  | 'Piles & Gut Care'
+  | 'Joint & Pain Relief'
+  | "Men's Vitality"
+  | 'Immunity & Stamina'
+  | 'Pure Raw Herbs'
+  | 'Herbal Oils';
+
+export interface ProductItem {
+  id: string;
+  name: string;
+  subtitle?: string;
+  price: number;
+  originalPrice?: number;
+  discountBadge?: string;
+  rating: number;
+  reviewsCount: number;
+  image: string;
+  category: Exclude<HealthCategoryId, 'all'>;
+  section: 'bestseller' | 'bundle' | 'superdeal' | 'bulk' | 'refill';
+  badgeLabel?: string;
+  description: string;
+  ingredients: string[];
+  dosage: string;
+  weight: string;
+}
+
+export interface BasketPreset {
+  id: string;
+  title: string;
+  subtitle: string;
+  price: number;
+  originalPrice: number;
+  itemCount?: number;
+  image: string;
+  defaultProductIds: string[];
+  category: Exclude<HealthCategoryId, 'all'>;
+}
+
+export interface UpcomingProduct {
+  id: string;
+  name: string;
+  subtitle: string;
+  image: string;
+  expectedRelease: string;
+  ingredients: string[];
+  benefits: string;
+}
+
+export interface NavCategoryItem {
+  id: string;
+  label: string;
+  tag?: string;
+  tagColor?: 'red' | 'gold';
+  categoryFilter?: HealthCategoryId;
+  sectionId?: string;
+  action?: 'blog' | 'consult';
+}
+
+export interface BlogArticle {
+  id: string;
+  title: string;
+  category: string;
+  readTime: string;
+  excerpt: string;
+  points: string[];
+}
+
+export const HERO_SLIDES = [
+  {
+    id: 'slide-1',
+    headline: 'Pure Hikmat, Proven Relief',
+    badgeTop: 'Flat',
+    badgeValue: '25%',
+    badgeBottom: 'Off',
+    primaryCta: 'Shop Herbal Deals',
+    secondaryCta: 'Book Your Remedy Session',
+    image: '/assets/extracted/hero_products.png',
+    caption: '360+ classical Unani formulations prepared with pure botanicals.',
+  },
+  {
+    id: 'slide-2',
+    headline: 'Custom Herbal Baskets',
+    badgeTop: 'Save',
+    badgeValue: '30%',
+    badgeBottom: 'Today',
+    primaryCta: 'Shop Herbal Deals',
+    secondaryCta: 'Book Your Remedy Session',
+    image: '/assets/extracted/hero_products.png',
+    caption: 'Pick any 3 classical remedies for gut, immunity, or daily vitality.',
+  },
+  {
+    id: 'slide-3',
+    headline: '100% Pure Raw Botanicals',
+    badgeTop: 'Up to',
+    badgeValue: '50%',
+    badgeBottom: 'Off',
+    primaryCta: 'Shop Herbal Deals',
+    secondaryCta: 'Book Your Remedy Session',
+    image: '/assets/extracted/hero_products.png',
+    caption: 'Lab-screened roots, seeds, arq distillates, and majoon blends.',
+  },
+];
+
+export const NAV_ITEMS: NavCategoryItem[] = [
+  { id: 'herbal-remedies', label: 'Herbal Remedies', tag: 'HOT', tagColor: 'red', categoryFilter: 'all', sectionId: 'bestsellers-section' },
+  { id: 'jari-bootiyan', label: 'Jari Bootiyan', tag: 'NEW', tagColor: 'gold', categoryFilter: 'Pure Raw Herbs', sectionId: 'bestsellers-section' },
+  { id: 'custom-baskets', label: 'Custom Baskets', tag: 'BUILD YOURS', tagColor: 'gold', sectionId: 'custom-baskets' },
+  { id: 'combo-deals', label: 'Combo Deals', tag: 'SAVE 30%', tagColor: 'gold', sectionId: 'todays-deals' },
+  { id: 'hakeem-consult', label: 'Hakeem Consult', tag: 'FREE', tagColor: 'gold', action: 'consult' },
+  { id: 'blog', label: 'Blog', action: 'blog' },
+];
+
+export const HEALTH_CATEGORIES: { id: Exclude<HealthCategoryId, 'all'>; label: string; image: string }[] = [
+  { id: 'Piles & Gut Care', label: 'Piles & Gut Care', image: '/assets/extracted/cat_1.png' },
+  { id: 'Joint & Pain Relief', label: 'Joint & Pain Relief', image: '/assets/extracted/cat_2.png' },
+  { id: "Men's Vitality", label: "Men's Vitality", image: '/assets/extracted/cat_3.png' },
+  { id: 'Immunity & Stamina', label: 'Immunity & Stamina', image: '/assets/extracted/cat_4.png' },
+  { id: 'Pure Raw Herbs', label: 'Pure Raw Herbs', image: '/assets/extracted/cat_5.png' },
+  { id: 'Herbal Oils', label: 'Herbal Oils', image: '/assets/extracted/cat_6.png' },
+];
+
+export const CATALOG_PRODUCTS: ProductItem[] = [
+  // Bestselling Herbal Products & Flash Offers (6 cards)
+  {
+    id: 'com-fasionate-care',
+    name: 'Qurs Bawaseer Kires (50 Tabs)',
+    price: 850,
+    originalPrice: 1150,
+    discountBadge: '-25% OFF',
+    rating: 4.8,
+    reviewsCount: 142,
+    image: '/assets/extracted/best_1.png',
+    category: 'Piles & Gut Care',
+    section: 'bestseller',
+    weight: '50 Tablets',
+    description:
+      'Classical Unani tablet formulation crafted to soothe digestive inflammation, hemorrhoidal discomfort, and daily gut comfort.',
+    ingredients: ['Rasaut', 'Neem Bark', 'Halela Siyah', 'Reetha Extract'],
+    dosage: '1 tablet twice daily with lukewarm water after meals.',
+  },
+  {
+    id: 'majoon-e-aziz',
+    name: 'Majoon-e-Arad Khurma (250g)',
+    price: 1450,
+    originalPrice: 1950,
+    discountBadge: '-25% OFF',
+    rating: 4.9,
+    reviewsCount: 218,
+    image: '/assets/extracted/best_2.png',
+    category: "Men's Vitality",
+    section: 'bestseller',
+    weight: '250g Jar',
+    description:
+      'Traditional restorative herbal electuary prepared with date pulp and wildflower honey to replenish stamina, strength, and nervous vigor.',
+    ingredients: ['Khurma (Dates)', 'Safed Musli', 'Saffron', 'Almond', 'Wild Honey'],
+    dosage: '1 teaspoon every morning on an empty stomach with warm milk.',
+  },
+  {
+    id: 'jujubid-reri-relief',
+    name: 'Roghani Pain Relief Oil (100ml)',
+    price: 990,
+    originalPrice: 1410,
+    discountBadge: '-30% OFF',
+    rating: 4.8,
+    reviewsCount: 96,
+    image: '/assets/extracted/best_3.png',
+    category: 'Joint & Pain Relief',
+    section: 'bestseller',
+    weight: '100ml Bottle + Box',
+    description:
+      'Fast-absorbing Unani massage oil formulated with warming aromatic botanical oils to ease joint stiffness and muscular soreness.',
+    ingredients: ['Til Oil', 'Clove Oil', 'Wintergreen', 'Eucalyptus', 'Camphor'],
+    dosage: 'Massage gently onto affected joints twice daily.',
+  },
+  {
+    id: 'arq-e-kabiduler',
+    name: 'Arq-e-Kasni Liver Tonic (500ml)',
+    price: 750,
+    originalPrice: 1150,
+    discountBadge: '-35% OFF',
+    rating: 4.9,
+    reviewsCount: 184,
+    image: '/assets/extracted/best_4.png',
+    category: 'Piles & Gut Care',
+    section: 'bestseller',
+    weight: '500ml Bottle',
+    description:
+      'Steam-distilled chicory and rose herbal essence designed to cool liver heat, settle acidity, and restore healthy digestive rhythm.',
+    ingredients: ['Kasni Seeds', 'Mako', 'Rose Petals', 'Fennel Distillate'],
+    dosage: '30ml diluted in half a glass of fresh water before breakfast.',
+  },
+  {
+    id: 'qurs-e-maslget',
+    name: 'Organic Ispaghol Husk Pack',
+    price: 550,
+    originalPrice: 850,
+    discountBadge: '-35% OFF',
+    rating: 4.8,
+    reviewsCount: 129,
+    image: '/assets/extracted/best_5.png',
+    category: 'Immunity & Stamina',
+    section: 'bestseller',
+    weight: '200g Jar Set',
+    description:
+      'Pure psyllium fiber paired with black seed honey botanicals for gentle bowel regularity, gut soothing, and metabolic balance.',
+    ingredients: ['Organic Ispaghol', 'Kalonji Seeds', 'Raw Honey', 'Fennel'],
+    dosage: '1 teaspoon stirred in warm water or milk at bedtime.',
+  },
+  {
+    id: 'jazib-e-dilshaan',
+    name: 'Jawarish Jalinoos Stomach Care',
+    price: 1150,
+    originalPrice: 1770,
+    discountBadge: '-35% OFF',
+    rating: 4.9,
+    reviewsCount: 165,
+    image: '/assets/extracted/best_6.png',
+    category: 'Piles & Gut Care',
+    section: 'bestseller',
+    weight: '250g Jar',
+    description:
+      'Time-honored Unani gastric tonic rich in aromatic herbs and digestive spices for appetite, acidity relief, and sustained energy.',
+    ingredients: ['Mastagi', 'Cinnamon', 'Cardamom', 'Ginger', 'Date Honey'],
+    dosage: 'Half teaspoon after meals twice daily.',
+  },
+
+  // Bundle Deals (3 items)
+  {
+    id: 'bundle-gut-care',
+    name: 'Gut & Digestion 3-Item Bundle',
+    subtitle: 'Sold 3',
+    price: 1499,
+    originalPrice: 2400,
+    rating: 4.9,
+    reviewsCount: 89,
+    image: '/assets/extracted/bundle_1.png',
+    category: 'Piles & Gut Care',
+    section: 'bundle',
+    weight: '3 Formulations',
+    description:
+      'Complete 3-jar digestive reset combining cooling majoon, carminative churna, and soothing stomach elixir.',
+    ingredients: ['Triphala', 'Fennel', 'Ajwain', 'Mint Extract'],
+    dosage: 'Follow included Mr Herbal dosage chart inside the bundle.',
+  },
+  {
+    id: 'bundle-family-care',
+    name: 'Family Wellness 4-Item Bundle',
+    subtitle: 'Sold 3',
+    price: 1499,
+    originalPrice: 2600,
+    rating: 4.8,
+    reviewsCount: 114,
+    image: '/assets/extracted/bundle_2.png',
+    category: 'Immunity & Stamina',
+    section: 'bundle',
+    weight: '4 Formulations',
+    description:
+      'All-season household herbal kit with daily immunity syrup, throat relief drops, and raw botanicals.',
+    ingredients: ['Unnab', 'Mulethi', 'Kalonji', 'Wild Honey'],
+    dosage: 'Suitable for adults and children over 12 as instructed.',
+  },
+  {
+    id: 'bundle-vitality-pack',
+    name: 'Joint & Vitality 3-Item Bundle',
+    subtitle: 'Sold 1',
+    price: 1499,
+    originalPrice: 2300,
+    rating: 4.9,
+    reviewsCount: 77,
+    image: '/assets/extracted/bundle_3.png',
+    category: 'Joint & Pain Relief',
+    section: 'bundle',
+    weight: '3 Formulations',
+    description:
+      'Synergistic herbal jars and raw herb pouch supporting joint flexibility, muscle recovery, and stamina.',
+    ingredients: ['Suranjan', 'Ashwagandha', 'Turmeric', 'Black Seed'],
+    dosage: 'Morning & evening regimen included on package insert.',
+  },
+
+  // SuperDeals (3 items)
+  {
+    id: 'super-arq-shifa',
+    name: 'Arq-e-Shifa Herbal Tonic',
+    price: 750,
+    originalPrice: 880,
+    discountBadge: '25% Off',
+    rating: 4.8,
+    reviewsCount: 64,
+    image: '/assets/extracted/super_1.png',
+    category: 'Piles & Gut Care',
+    section: 'superdeal',
+    weight: '250ml Bottle',
+    description:
+      'Refreshing herbal distillate formulated to relieve bloating, sluggish digestion, and post-meal heaviness.',
+    ingredients: ['Pudina', 'Sonf', 'Ajwain', 'Rose Water'],
+    dosage: '2 tablespoons after heavy meals.',
+  },
+  {
+    id: 'super-majoon-honey',
+    name: 'Pure Honey & Herbal Paste',
+    price: 550,
+    originalPrice: 850,
+    discountBadge: '35% Off',
+    rating: 4.7,
+    reviewsCount: 92,
+    image: '/assets/extracted/super_2.png',
+    category: 'Immunity & Stamina',
+    section: 'superdeal',
+    weight: '200g Jar',
+    description:
+      'Rich raw Sidr honey infused with warming botanicals for daily respiratory defense and natural vitality.',
+    ingredients: ['Sidr Honey', 'Ginger', 'Cinnamon', 'Cardamom'],
+    dosage: '1 teaspoon every morning.',
+  },
+  {
+    id: 'super-khamira-gold',
+    name: 'Khamira Marwareed Special',
+    price: 1150,
+    originalPrice: 1920,
+    discountBadge: '40% Off',
+    rating: 4.9,
+    reviewsCount: 151,
+    image: '/assets/extracted/super_3.png',
+    category: 'Immunity & Stamina',
+    section: 'superdeal',
+    weight: '250g Jar',
+    description:
+      'Heritage cardiac and nervous tonic blended with pearl ash and cooling botanical distillates.',
+    ingredients: ['Marwareed', 'Arq-e-Gulab', 'Sandalwood', 'Tabasheer'],
+    dosage: '5g every morning with water or milk.',
+  },
+
+  // Bulk Saver Herbs Hub (4 items)
+  {
+    id: 'bulk-kalonji-pack',
+    name: 'Kalonji Black Seed Pack',
+    price: 1490,
+    originalPrice: 2100,
+    rating: 4.9,
+    reviewsCount: 58,
+    image: '/assets/extracted/bulk_1.png',
+    category: 'Pure Raw Herbs',
+    section: 'bulk',
+    weight: '500g Value Pouch',
+    description: 'Finely milled roasted black seed powder sealed fresh for daily metabolic and immune support.',
+    ingredients: ['100% Pure Nigella Sativa'],
+    dosage: 'Half teaspoon daily with honey.',
+  },
+  {
+    id: 'bulk-moringa-pack',
+    name: 'Moringa & Senna Leaf Pack',
+    price: 1490,
+    originalPrice: 2050,
+    rating: 4.8,
+    reviewsCount: 44,
+    image: '/assets/extracted/bulk_2.png',
+    category: 'Pure Raw Herbs',
+    section: 'bulk',
+    weight: '500g Value Pouch',
+    description: 'Shade-dried green moringa and cleansing leaf powder for natural detox and energy.',
+    ingredients: ['Organic Moringa Leaf', 'Senna Makki'],
+    dosage: '1 teaspoon in warm water before sleep.',
+  },
+  {
+    id: 'bulk-turmeric-pack',
+    name: 'Haldi & Triphala Bulk Pack',
+    price: 1450,
+    originalPrice: 1990,
+    rating: 4.8,
+    reviewsCount: 63,
+    image: '/assets/extracted/bulk_3.png',
+    category: 'Joint & Pain Relief',
+    section: 'bulk',
+    weight: '500g Value Pouch',
+    description: 'High-curcumin wild turmeric paired with classical three-fruit Triphala for joint and gut balance.',
+    ingredients: ['Wild Turmeric', 'Amla', 'Haritaki', 'Bibhitaki'],
+    dosage: '1 teaspoon daily in warm milk or water.',
+  },
+  {
+    id: 'bulk-ashwagandha-pack',
+    name: 'Asgand Nagori Root Pack',
+    price: 1450,
+    originalPrice: 1990,
+    rating: 4.9,
+    reviewsCount: 71,
+    image: '/assets/extracted/bulk_4.png',
+    category: 'Pure Raw Herbs',
+    section: 'bulk',
+    weight: '500g Value Pouch',
+    description: 'Stone-ground Asgand Nagori root powder prized in Hikmat for calm endurance and strength.',
+    ingredients: ['100% Withania Somnifera Root'],
+    dosage: '1 teaspoon at night with warm milk.',
+  },
+
+  // Buy Again / Monthly Refills (4 items)
+  {
+    id: 'refill-kaplayi',
+    name: 'Roghan Pain Oil',
+    badgeLabel: 'Roghan Pain Oil',
+    price: 990,
+    originalPrice: 1450,
+    discountBadge: '30% Off',
+    rating: 4.8,
+    reviewsCount: 53,
+    image: '/assets/extracted/refill_1.png',
+    category: 'Herbal Oils',
+    section: 'refill',
+    weight: '100ml Monthly Refill',
+    description: 'Traditional soothing herbal pain oil refill for joint mobility and muscle recovery.',
+    ingredients: ['Til Oil', 'Clove Oil', 'Wintergreen', 'Camphor'],
+    dosage: 'Massage gently on affected area twice daily.',
+  },
+  {
+    id: 'refill-chirayta',
+    name: 'Triphala Tonic',
+    badgeLabel: 'Triphala Tonic',
+    price: 690,
+    originalPrice: 1150,
+    discountBadge: '40% Off',
+    rating: 4.8,
+    reviewsCount: 81,
+    image: '/assets/extracted/refill_2.png',
+    category: 'Piles & Gut Care',
+    section: 'refill',
+    weight: '200g Jar + Honey',
+    description: 'Gentle overnight digestive cleanser and tonic blend formulated with pure botanicals.',
+    ingredients: ['Amla', 'Bahera', 'Harr', 'Raw Honey'],
+    dosage: '1 teaspoon daily with lukewarm water.',
+  },
+  {
+    id: 'refill-pack-1999',
+    name: 'Saffron Majoon Refill',
+    badgeLabel: 'PKR 1,380',
+    price: 1380,
+    originalPrice: 2290,
+    discountBadge: '40% Off',
+    rating: 4.9,
+    reviewsCount: 49,
+    image: '/assets/extracted/refill_3.png',
+    category: "Men's Vitality",
+    section: 'refill',
+    weight: '250g Refill Jar',
+    description: 'Concentrated monthly refill jar of classical Unani vitality electuary at member savings.',
+    ingredients: ['Zafran', 'Mastagi', 'Honey', 'Cardamom'],
+    dosage: '1 teaspoon daily.',
+  },
+  {
+    id: 'refill-neem',
+    name: 'Digestive Tonic',
+    badgeLabel: 'Digestive Tonic',
+    price: 650,
+    originalPrice: 1090,
+    discountBadge: '40% Off',
+    rating: 4.8,
+    reviewsCount: 108,
+    image: '/assets/extracted/refill_4.png',
+    category: 'Piles & Gut Care',
+    section: 'refill',
+    weight: '250ml Bottle',
+    description: 'Cooling botanical herbal distillate refill for healthy liver function and calm digestion.',
+    ingredients: ['Kasni', 'Pudina', 'Fennel', 'Rose Extract'],
+    dosage: '2 tablespoons in water before meals.',
+  },
+];
+
+export const BASKET_PRESETS: BasketPreset[] = [
+  {
+    id: 'basket-digestive',
+    title: 'Digestive & Piles Care Basket (3 Items)',
+    subtitle: 'Pick 3 gut & liver cooling remedies',
+    price: 2499,
+    originalPrice: 3570,
+    itemCount: 3,
+    image: '/assets/extracted/basket_1.png',
+    defaultProductIds: ['arq-e-kabiduler', 'refill-chirayta', 'refill-neem'],
+    category: 'Piles & Gut Care',
+  },
+  {
+    id: 'basket-immunity',
+    title: 'Complete Family Immunity Basket (4 Items)',
+    subtitle: 'Pick 4 seasonal defense formulations',
+    price: 3199,
+    originalPrice: 4570,
+    itemCount: 4,
+    image: '/assets/extracted/basket_2.png',
+    defaultProductIds: [
+      'com-fasionate-care',
+      'super-majoon-honey',
+      'super-khamira-gold',
+      'super-habb-shifa',
+    ],
+    category: 'Immunity & Stamina',
+  },
+  {
+    id: 'basket-vitality',
+    title: "Men's Vitality & Stamina Basket (3 Items)",
+    subtitle: 'Pick 3 restorative Hikmat tonics',
+    price: 2899,
+    originalPrice: 4140,
+    itemCount: 3,
+    image: '/assets/extracted/basket_3.png',
+    defaultProductIds: ['majoon-e-aziz', 'jazib-e-dilshaan', 'bulk-ashwagandha-pack'],
+    category: "Men's Vitality",
+  },
+];
+
+export const UPCOMING_PRODUCTS: UpcomingProduct[] = [
+  {
+    id: 'upcoming-jawarish',
+    name: 'Jawarish Kamal & Murakkab',
+    subtitle: 'Traditional Stomach & Liver Tonic',
+    image: '/assets/extracted/upcoming_1.png',
+    expectedRelease: 'Launching Next Month',
+    ingredients: ['Kamal Phool', 'Pomegranate Peel', 'Cinnamon', 'Cardamom', 'Honey'],
+    benefits: 'Formulated to strengthen gastric lining, curb chronic acidity, and improve nutrient absorption.',
+  },
+  {
+    id: 'upcoming-habb-supar',
+    name: 'Habb-e-Supar Control (60 Tabs)',
+    subtitle: 'Metabolic & Blood Sugar Balance',
+    image: '/assets/extracted/upcoming_2.png',
+    expectedRelease: 'Pre-Order Opening Soon',
+    ingredients: ['Jamun Seed', 'Karela Extract', 'Gurmar Booti', 'Methi Dana'],
+    benefits: 'Balanced botanical tablets designed to support healthy glucose metabolism and sustained daily energy.',
+  },
+  {
+    id: 'upcoming-musaffi',
+    name: 'Rogni Musaffi-e-Khun (100ml)',
+    subtitle: 'Natural Blood Purifier & Skin Glow',
+    image: '/assets/extracted/upcoming_3.png',
+    expectedRelease: 'In Final Quality Testing',
+    ingredients: ['Sandalwood Oil', 'Neem Extract', 'Chobchini', 'Rose Distillate'],
+    benefits: 'Clarifies complexion, calms internal heat, and supports clear, blemish-free skin naturally.',
+  },
+];
+
+export const BLOG_ARTICLES: BlogArticle[] = [
+  {
+    id: 'hikmat-gut',
+    title: 'Why Classical Unani Arq Distillates Soothe Digestion Naturally',
+    category: 'Piles & Gut Care',
+    readTime: '4 min read',
+    excerpt:
+      'Discover how slow copper-still botanical distillation preserves volatile cooling oils from fennel, mint, and kasni seeds.',
+    points: [
+      'Balances excess Mizaj (gastric heat) without harsh antacids',
+      'Taken 20 minutes before meals to prime digestive enzymes',
+      'Pairs naturally with Triphala or Jawarish formulations',
+    ],
+  },
+  {
+    id: 'hikmat-joints',
+    title: 'Suranjan & Boswellia: Traditional Hikmat Approach to Joint Stiffness',
+    category: 'Joint & Pain Relief',
+    readTime: '5 min read',
+    excerpt:
+      'Combining internal warming tablets with external herbal oil massage helps restore comfort during cold weather.',
+    points: [
+      'Warm herbal oil rub boosts local micro-circulation before sleep',
+      'Anti-inflammatory roots support cartilage comfort over 4–6 weeks',
+      'Avoid cold beverages immediately after herbal joint remedies',
+    ],
+  },
+  {
+    id: 'hikmat-vitality',
+    title: 'Building Daily Stamina with Saffron Majoon & Asgand Nagori',
+    category: "Men's Vitality",
+    readTime: '3 min read',
+    excerpt:
+      'True vitality in Tibb-e-Unani begins with restorative sleep, steady digestion, and mineral-rich adaptogens.',
+    points: [
+      'Raw wildflower honey acts as a natural carrier (Badrqa) for deep absorption',
+      'Consistent morning dosing outperforms short-term stimulants',
+      'Pair with soaked almonds and warm milk for optimal results',
+    ],
+  },
+];
