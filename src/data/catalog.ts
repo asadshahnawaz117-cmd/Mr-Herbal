@@ -242,7 +242,7 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     description:
       'Complete 3-jar digestive reset combining cooling majoon, carminative churna, and soothing stomach elixir.',
     ingredients: ['Triphala', 'Fennel', 'Ajwain', 'Mint Extract'],
-    dosage: 'Follow included Mr Herbal dosage chart inside the bundle.',
+    dosage: 'Follow included MrHerbal dosage chart inside the bundle.',
   },
   {
     id: 'bundle-family-care',

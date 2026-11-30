@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -286,7 +286,7 @@ export default function App() {
               <div className="lg:col-span-6 flex items-center justify-center">
                 <img
                   src={currentHero.image}
-                  alt="Mr Herbal classical herbal jars, arq bottles, and pure raw herbs"
+                  alt="MrHerbal classical herbal jars, arq bottles, and pure raw herbs"
                   referrerPolicy="no-referrer"
                   className="w-full max-w-[580px] h-auto object-contain mx-auto select-none [mask-image:radial-gradient(ellipse_88%_88%_at_center,black_68%,transparent_100%)]"
                 />
@@ -780,7 +780,7 @@ export default function App() {
         </section>
       </main>
 
-      {/* 8. FOOTER — exact columns and extracted Mr Herbal logo */}
+      {/* 8. FOOTER — exact columns and extracted MrHerbal logo */}
       <footer className="bg-[#064E2B] text-white py-9">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 items-start">
@@ -788,13 +788,13 @@ export default function App() {
             <div className="lg:col-span-3 flex items-center gap-2.5">
               <img
                 src="/assets/extracted/logo_mark_transparent.png"
-                alt="Mr Herbal Logo"
+                alt="MrHerbal Logo"
                 referrerPolicy="no-referrer"
                 className="w-12 h-12 object-contain shrink-0"
               />
               <div className="leading-tight">
                 <span className="block text-xl font-extrabold text-white whitespace-nowrap">
-                  Mr Herbal
+                  MrHerbal
                 </span>
                 <span className="block text-xs italic text-[#D2F0DA] whitespace-nowrap">
                   Nature&apos;s Care
@@ -820,8 +820,8 @@ export default function App() {
                     type="button"
                     onClick={() =>
                       setInfoModal({
-                        title: 'About Mr Herbal',
-                        body: 'Mr Herbal is a traditional Unani dispensary offering 500+ classical herbal formulations prepared from clean, raw botanicals, wildflower honey, and traditional copper-still distillates.',
+                        title: 'About MrHerbal',
+                        body: 'MrHerbal is a traditional Unani dispensary offering 500+ classical herbal formulations prepared from clean, raw botanicals, wildflower honey, and traditional copper-still distillates.',
                       })
                     }
                     className="hover:text-[#E5C143] transition-colors cursor-pointer"
@@ -882,7 +882,7 @@ export default function App() {
                   onClick={() =>
                     setInfoModal({
                       title: 'Frequently Asked Questions',
-                      body: 'All Mr Herbal remedies are 100% herbal. Orders above Rs. 2,000 qualify for free nationwide Cash on Delivery within 2–4 working days.',
+                      body: 'All MrHerbal remedies are 100% herbal. Orders above Rs. 2,000 qualify for free nationwide Cash on Delivery within 2–4 working days.',
                     })
                   }
                   className="hover:text-[#E5C143] transition-colors cursor-pointer"
@@ -922,7 +922,7 @@ export default function App() {
               {newsletterDone ? (
                 <div className="p-2.5 rounded-lg bg-white/10 text-xs text-[#E5C143] flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>Subscribed to Mr Herbal updates!</span>
+                  <span>Subscribed to MrHerbal updates!</span>
                 </div>
               ) : (
                 <form

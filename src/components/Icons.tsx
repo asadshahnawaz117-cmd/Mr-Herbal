@@ -1,5 +1,3 @@
-import React from 'react';
-
 export function KararLeafMark({ className = 'w-11 h-11', darkBg = false }: { className?: string; darkBg?: boolean }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">

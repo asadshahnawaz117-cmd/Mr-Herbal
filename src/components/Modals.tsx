@@ -123,7 +123,7 @@ export function CartDrawer({
                   JazakAllah Khair, {customer.name || 'Valued Patient'}
                 </h3>
                 <p className="text-sm text-stone-600 mt-2">
-                  Your pure herbal formulations are being prepared at Mr Herbal Dispensary for Cash on Delivery.
+                  Your pure herbal formulations are being prepared at MrHerbal Dispensary for Cash on Delivery.
                 </p>
               </div>
               <div className="bg-[#FAF4DF] border border-[#E5CE8B] rounded-xl p-4 text-left text-sm space-y-1.5">
@@ -792,10 +792,10 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
   const orderText =
     items.length > 0
-      ? `Assalam-o-Alaikum Mr Herbal,\nI would like to order:\n${items
+      ? `Assalam-o-Alaikum MrHerbal,\nI would like to order:\n${items
           .map((i) => `- ${i.name} x${i.quantity} (Rs. ${(i.price * i.quantity).toLocaleString()})`)
           .join('\n')}\nTotal: Rs. ${subtotal.toLocaleString()} (Cash on Delivery)`
-      : `Assalam-o-Alaikum Mr Herbal,\nI would like to place a herbal remedy order and get guidance from your Hakeem.`;
+      : `Assalam-o-Alaikum MrHerbal,\nI would like to place a herbal remedy order and get guidance from your Hakeem.`;
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(orderText);
@@ -827,7 +827,7 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
               <CheckCircle2 className="w-11 h-11 text-[#16A34A] mx-auto" />
               <h4 className="text-base font-bold text-stone-900">WhatsApp Order Dispatched</h4>
               <p className="text-sm text-stone-600">
-                Our Mr Herbal Patient Desk (+92 300 4829104) has received your herbal order request and will confirm shortly.
+                Our MrHerbal Patient Desk (+92 300 4829104) has received your herbal order request and will confirm shortly.
               </p>
               <button
                 type="button"
@@ -840,7 +840,7 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
           ) : (
             <>
               <div className="text-xs text-stone-600">
-                Official Mr Herbal WhatsApp Desk: <span className="font-bold text-stone-900">+92 300 4829104</span>
+                Official MrHerbal WhatsApp Desk: <span className="font-bold text-stone-900">+92 300 4829104</span>
               </div>
               <pre className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-800 whitespace-pre-wrap font-sans leading-relaxed">
                 {orderText}
@@ -972,13 +972,13 @@ export function BlogModal({ open, onClose }: { open: boolean; onClose: () => voi
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Mr Herbal Hikmat Journal"
+        aria-label="MrHerbal Hikmat Journal"
         className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col"
       >
         <div className="px-6 py-4 bg-[#064E2B] text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-[#E5C143]" />
-            <h3 className="text-base font-bold">Mr Herbal Hikmat Journal</h3>
+            <h3 className="text-base font-bold">MrHerbal Hikmat Journal</h3>
           </div>
           <button type="button" onClick={onClose} className="p-1 hover:bg-white/10 rounded">
             <X className="w-5 h-5" />
