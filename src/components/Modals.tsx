@@ -22,6 +22,7 @@ import {
   UpcomingProduct,
   BLOG_ARTICLES,
 } from '../data/catalog';
+import { OrderRecord } from '../lib/db';
 
 export interface CartEntry {
   id: string;
@@ -41,6 +42,18 @@ interface CartDrawerProps {
   onRemoveItem: (id: string) => void;
   onClearCart: () => void;
   onOpenWhatsApp: () => void;
+  isSignedIn?: boolean;
+  savedOrders?: OrderRecord[];
+  onSignIn?: () => void;
+  onPlaceOrder?: (payload: {
+    customerName: string;
+    phone: string;
+    city: string;
+    address: string;
+    itemsSummary: string;
+    itemsCount: number;
+    totalAmount: number;
+  }) => Promise<string | null>;
 }
 
 export function CartDrawer({
@@ -51,6 +64,10 @@ export function CartDrawer({
   onRemoveItem,
   onClearCart,
   onOpenWhatsApp,
+  isSignedIn = false,
+  savedOrders = [],
+  onSignIn,
+  onPlaceOrder,
 }: CartDrawerProps) {
   const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
   const [customer, setCustomer] = useState({
@@ -61,6 +78,7 @@ export function CartDrawer({
   });
   const [orderId, setOrderId] = useState('');
   const [confirmedTotal, setConfirmedTotal] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
 
   if (!open) return null;
 
@@ -68,13 +86,35 @@ export function CartDrawer({
   const deliveryFee = subtotal >= 2000 || subtotal === 0 ? 0 : 200;
   const total = subtotal + deliveryFee;
 
-  const handleConfirmOrder = (e: React.FormEvent) => {
+  const handleConfirmOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    const num = Math.floor(1000 + Math.random() * 9000);
-    setOrderId(`KM-${num}`);
-    setConfirmedTotal(total);
-    setStep('confirmed');
-    onClearCart();
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const itemsSummary = items.map((i) => `${i.name} x${i.quantity}`).join(', ');
+      const itemsCount = items.reduce((s, i) => s + i.quantity, 0);
+      let finalOrderId = `KM-${Math.floor(1000 + Math.random() * 9000)}`;
+      if (onPlaceOrder) {
+        const persistedId = await onPlaceOrder({
+          customerName: customer.name,
+          phone: customer.phone,
+          city: customer.city,
+          address: customer.address,
+          itemsSummary,
+          itemsCount,
+          totalAmount: total,
+        });
+        if (persistedId) {
+          finalOrderId = persistedId;
+        }
+      }
+      setOrderId(finalOrderId);
+      setConfirmedTotal(total);
+      setStep('confirmed');
+      onClearCart();
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const resetAndClose = () => {
@@ -168,6 +208,28 @@ export function CartDrawer({
               >
                 Browse Herbal Store
               </button>
+
+              {isSignedIn && savedOrders.length > 0 && (
+                <div className="pt-6 text-left border-t border-stone-200 space-y-2.5">
+                  <p className="text-xs font-bold uppercase tracking-wide text-[#064E2B]">
+                    Your Recent Orders
+                  </p>
+                  {savedOrders.slice(0, 3).map((ord) => (
+                    <div
+                      key={ord.orderId}
+                      className="p-3 rounded-xl border border-stone-200 bg-stone-50 text-xs space-y-1"
+                    >
+                      <div className="flex justify-between font-bold text-stone-900">
+                        <span>#{ord.orderId}</span>
+                        <span className="text-[#064E2B] tabular-nums">
+                          Rs. {ord.totalAmount.toLocaleString()}
+                        </span>
+                      </div>
+                      <p className="text-stone-600 line-clamp-2">{ord.itemsSummary}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : step === 'cart' ? (
             <div className="space-y-3.5">
@@ -229,8 +291,17 @@ export function CartDrawer({
             </div>
           ) : (
             <form id="cod-checkout-form" onSubmit={handleConfirmOrder} className="space-y-4">
-              <div className="p-3.5 rounded-xl bg-[#DCEEE1]/50 border border-[#C5DFCD] text-xs text-[#064E2B] font-medium">
-                Cash on Delivery (COD) — Pay only when your sealed herbal parcel arrives.
+              <div className="p-3.5 rounded-xl bg-[#DCEEE1]/50 border border-[#C5DFCD] text-xs text-[#064E2B] font-medium space-y-2">
+                <p>Cash on Delivery (COD) — Pay only when your sealed herbal parcel arrives.</p>
+                {!isSignedIn && onSignIn && (
+                  <button
+                    type="button"
+                    onClick={onSignIn}
+                    className="text-xs font-bold underline underline-offset-2 text-[#064E2B] cursor-pointer"
+                  >
+                    Sign in with Google to save order history
+                  </button>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">Full Name</label>

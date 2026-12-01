@@ -48,12 +48,44 @@ export interface UpcomingProduct {
   benefits: string;
 }
 
+export type SectionPageId =
+  | 'home'
+  | 'categories'
+  | 'todays-deals'
+  | 'bundle-deals'
+  | 'super-deals'
+  | 'custom-baskets'
+  | 'bulk-herbs'
+  | 'monthly-refills'
+  | 'bestsellers'
+  | 'upcoming'
+  | 'hakeem-consult'
+  | 'blog'
+  | 'contact'
+  | 'backend';
+
+export interface StoreSettings {
+  announcementText: string;
+  whatsappNumber: string;
+  brandTagline: string;
+  freeDeliveryThreshold: number;
+}
+
+export const DEFAULT_STORE_SETTINGS: StoreSettings = {
+  announcementText: 'Free Delivery Over Rs. 2000 | 100% Pure Unani Herbal Care',
+  whatsappNumber: '+92 300 4829104',
+  brandTagline: "Nature's Care",
+  freeDeliveryThreshold: 2000,
+};
+
+
 export interface NavCategoryItem {
   id: string;
   label: string;
   tag?: string;
   tagColor?: 'red' | 'gold';
   categoryFilter?: HealthCategoryId;
+  pageId?: SectionPageId;
   sectionId?: string;
   action?: 'blog' | 'consult';
 }
@@ -104,12 +136,14 @@ export const HERO_SLIDES = [
 ];
 
 export const NAV_ITEMS: NavCategoryItem[] = [
-  { id: 'herbal-remedies', label: 'Herbal Remedies', tag: 'HOT', tagColor: 'red', categoryFilter: 'all', sectionId: 'bestsellers-section' },
-  { id: 'jari-bootiyan', label: 'Jari Bootiyan', tag: 'NEW', tagColor: 'gold', categoryFilter: 'Pure Raw Herbs', sectionId: 'bestsellers-section' },
-  { id: 'custom-baskets', label: 'Custom Baskets', tag: 'BUILD YOURS', tagColor: 'gold', sectionId: 'custom-baskets' },
-  { id: 'combo-deals', label: 'Combo Deals', tag: 'SAVE 30%', tagColor: 'gold', sectionId: 'todays-deals' },
-  { id: 'hakeem-consult', label: 'Hakeem Consult', tag: 'FREE', tagColor: 'gold', action: 'consult' },
-  { id: 'blog', label: 'Blog', action: 'blog' },
+  { id: 'home', label: 'Home', pageId: 'home' },
+  { id: 'herbal-remedies', label: 'Herbal Remedies', tag: 'HOT', tagColor: 'red', categoryFilter: 'all', pageId: 'bestsellers' },
+  { id: 'jari-bootiyan', label: 'Jari Bootiyan', tag: 'NEW', tagColor: 'gold', pageId: 'bulk-herbs' },
+  { id: 'custom-baskets', label: 'Custom Baskets', tag: 'BUILD YOURS', tagColor: 'gold', pageId: 'custom-baskets' },
+  { id: 'combo-deals', label: 'Combo Deals', tag: 'SAVE 30%', tagColor: 'gold', pageId: 'todays-deals' },
+  { id: 'hakeem-consult', label: 'Hakeem Consult', tag: 'FREE', tagColor: 'gold', pageId: 'hakeem-consult' },
+  { id: 'blog', label: 'Blog', pageId: 'blog' },
+  { id: 'contact', label: 'Contact', pageId: 'contact' },
 ];
 
 export const HEALTH_CATEGORIES: { id: Exclude<HealthCategoryId, 'all'>; label: string; image: string }[] = [
@@ -589,6 +623,7 @@ export type PageModalType =
   | 'shipping';
 
 export type PageAction =
+  | { type: 'view'; pageId: SectionPageId }
   | { type: 'scroll'; sectionId: string }
   | { type: 'modal'; modal: PageModalType };
 
@@ -657,10 +692,10 @@ export const SITE_PAGES: {
   {
     id: 'page-home',
     title: 'Home Page',
-    subtitle: 'MrHerbal Storefront & Hero Banner',
+    subtitle: 'Full MrHerbal Storefront',
     keywords: 'home main page top storefront hero banner mrherbal',
     image: '/assets/extracted/logo_mark_transparent.png',
-    pageAction: { type: 'scroll', sectionId: 'hero-section' },
+    pageAction: { type: 'view', pageId: 'home' },
   },
   {
     id: 'page-about',
@@ -672,27 +707,36 @@ export const SITE_PAGES: {
   },
   {
     id: 'page-contact',
-    title: 'Contact Us / WhatsApp Order',
-    subtitle: 'Direct Helpline & WhatsApp Support',
-    keywords: 'contact us contact page whatsapp support helpline message',
+    title: 'Contact Page',
+    subtitle: 'Send Message via Email & Password Form',
+    keywords: 'contact us contact page content page email password message support helpline',
     image: '/assets/extracted/logo_mark_transparent.png',
-    pageAction: { type: 'modal', modal: 'whatsapp' },
+    pageAction: { type: 'view', pageId: 'contact' },
   },
   {
-    id: 'page-blog',
-    title: 'Blog & Hikmat Guides',
-    subtitle: 'Herbal Articles & Wellness Guides',
-    keywords: 'blog page articles hikmat guides reading health tips',
+    id: 'page-backend',
+    title: 'Admin Backend Portal',
+    subtitle: 'Store Controls, Products, Pricing & Customer Orders (Password Protected)',
+    keywords: 'backend back and back-end admin dashboard portal management asadshahnawaz tabdali settings',
     image: '/assets/extracted/logo_mark_transparent.png',
-    pageAction: { type: 'modal', modal: 'blog' },
+    pageAction: { type: 'view', pageId: 'backend' },
+  },
+
+  {
+    id: 'page-blog',
+    title: 'MrHerbal Hikmat Journal / Blog',
+    subtitle: 'Herbal Articles & Wellness Guides',
+    keywords: 'blog page articles hikmat journal guides reading health tips',
+    image: '/assets/extracted/logo_mark_transparent.png',
+    pageAction: { type: 'view', pageId: 'blog' },
   },
   {
     id: 'page-consult',
-    title: 'Hakeem Consult / Remedy Session',
-    subtitle: 'Book Free Herbal Consultation',
-    keywords: 'hakeem consult consultation remedy session doctor appointment book page',
+    title: 'Book Your Remedy Session / Hakeem Consult',
+    subtitle: 'Free Unani Hakeem Consultation Page',
+    keywords: 'hakeem consult consultation book your remedy session doctor appointment book page',
     image: '/assets/extracted/logo_mark_transparent.png',
-    pageAction: { type: 'modal', modal: 'consult' },
+    pageAction: { type: 'view', pageId: 'hakeem-consult' },
   },
   {
     id: 'page-cart',
@@ -732,15 +776,31 @@ export const SITE_PAGES: {
     subtitle: 'Browse All 6 Health Categories',
     keywords: 'health categories category page shop by health',
     image: '/assets/extracted/cat_1.png',
-    pageAction: { type: 'scroll', sectionId: 'categories-section' },
+    pageAction: { type: 'view', pageId: 'categories' },
   },
   {
     id: 'page-deals',
-    title: "Today's Deals (Bundle Deals & SuperDeals)",
-    subtitle: 'Combo Deals & Up to 50% Off',
-    keywords: "todays deals today's deals bundle deals superdeals combo deals page",
+    title: "Today's Deals",
+    subtitle: 'Bundle Deals & SuperDeals Together',
+    keywords: "todays deals today's deals combo deals page",
     image: '/assets/extracted/bundle_1.png',
-    pageAction: { type: 'scroll', sectionId: 'todays-deals' },
+    pageAction: { type: 'view', pageId: 'todays-deals' },
+  },
+  {
+    id: 'page-bundle-deals',
+    title: 'Bundle Deals',
+    subtitle: 'Pick Any 3 Bundles from Rs. 1,499',
+    keywords: 'bundle deals bundles combo packs page',
+    image: '/assets/extracted/bundle_1.png',
+    pageAction: { type: 'view', pageId: 'bundle-deals' },
+  },
+  {
+    id: 'page-super-deals',
+    title: 'SuperDeals',
+    subtitle: 'Up to 50% Off Flash Herbal Deals',
+    keywords: 'superdeals super deals flash discount page',
+    image: '/assets/extracted/super_1.png',
+    pageAction: { type: 'view', pageId: 'super-deals' },
   },
   {
     id: 'page-baskets',
@@ -748,7 +808,7 @@ export const SITE_PAGES: {
     subtitle: 'Build Your Custom Herbal Basket — Save 30%',
     keywords: 'custom baskets custom herbal basket page build yours pick any 3',
     image: '/assets/extracted/basket_1.png',
-    pageAction: { type: 'scroll', sectionId: 'custom-baskets' },
+    pageAction: { type: 'view', pageId: 'custom-baskets' },
   },
   {
     id: 'page-bulk',
@@ -756,7 +816,7 @@ export const SITE_PAGES: {
     subtitle: 'Jari Bootiyan & Value Raw Herb Packs',
     keywords: 'bulk saver herbs hub jari bootiyan raw herbs page',
     image: '/assets/extracted/bulk_1.png',
-    pageAction: { type: 'scroll', sectionId: 'bulk-herbs-hub' },
+    pageAction: { type: 'view', pageId: 'bulk-herbs' },
   },
   {
     id: 'page-refills',
@@ -764,7 +824,7 @@ export const SITE_PAGES: {
     subtitle: 'Quick Monthly Herbal Refills',
     keywords: 'buy again monthly refills page reorder',
     image: '/assets/extracted/refill_1.png',
-    pageAction: { type: 'scroll', sectionId: 'monthly-refills' },
+    pageAction: { type: 'view', pageId: 'monthly-refills' },
   },
   {
     id: 'page-bestsellers',
@@ -772,7 +832,7 @@ export const SITE_PAGES: {
     subtitle: 'All Herbal Remedies & Flash Discounts',
     keywords: 'bestselling herbal products flash offers herbal remedies bestsellers shop page',
     image: '/assets/extracted/best_1.png',
-    pageAction: { type: 'scroll', sectionId: 'bestsellers-section' },
+    pageAction: { type: 'view', pageId: 'bestsellers' },
   },
   {
     id: 'page-upcoming',
@@ -780,7 +840,7 @@ export const SITE_PAGES: {
     subtitle: 'Coming Soon Remedies',
     keywords: 'upcoming herbal formulations coming soon new launches page',
     image: '/assets/extracted/upcoming_1.png',
-    pageAction: { type: 'scroll', sectionId: 'upcoming-section' },
+    pageAction: { type: 'view', pageId: 'upcoming' },
   },
   {
     id: 'page-newsletter',
@@ -801,7 +861,10 @@ function matchesAllTokens(haystack: string, tokens: string[]): boolean {
   return tokens.every((token) => normalized.includes(token));
 }
 
-export function searchSiteItems(query: string): SearchResultEntry[] {
+export function searchSiteItems(
+  query: string,
+  productPool: ProductItem[] = CATALOG_PRODUCTS
+): SearchResultEntry[] {
   const clean = query.trim().toLowerCase();
   if (!clean) return [];
   const tokens = clean.split(/\s+/).filter(Boolean);
@@ -816,17 +879,22 @@ export function searchSiteItems(query: string): SearchResultEntry[] {
         kind: 'page',
         id: page.id,
         targetId:
-          page.pageAction.type === 'scroll' ? page.pageAction.sectionId : 'top',
+          page.pageAction.type === 'scroll'
+            ? page.pageAction.sectionId
+            : page.pageAction.type === 'view'
+            ? `page-${page.pageAction.pageId}`
+            : 'top',
         title: page.title,
         subtitle: page.subtitle,
-        displaySection: page.pageAction.type === 'modal' ? 'Open Page' : 'Page Section',
+        displaySection: 'Separate Page',
         image: page.image,
         pageAction: page.pageAction,
       });
     }
   }
 
-  for (const product of CATALOG_PRODUCTS) {
+  for (const product of productPool) {
+
     const displaySection =
       product.section === 'bundle'
         ? 'Bundle Deals'

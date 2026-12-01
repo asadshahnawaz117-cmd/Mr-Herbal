@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect, FormEvent } from 'react';
-import { Search, ShoppingCart, X } from 'lucide-react';
+import { LogIn, LogOut, Search, ShoppingCart, User as UserIcon, X } from 'lucide-react';
 import {
   NAV_ITEMS,
   NavCategoryItem,
+  ProductItem,
   SearchResultEntry,
   searchSiteItems,
 } from '../data/catalog';
@@ -18,6 +19,13 @@ interface HeaderProps {
   onResetHome: () => void;
   onJumpToResult: (entry: SearchResultEntry, index: number) => void;
   onSubmitSearch: () => void;
+  onOpenBackend?: () => void;
+  announcementText?: string;
+  products?: ProductItem[];
+  userEmail?: string | null;
+  userName?: string | null;
+  onSignIn: () => void;
+  onSignOut: () => void;
 }
 
 export function Header({
@@ -31,7 +39,15 @@ export function Header({
   onResetHome,
   onJumpToResult,
   onSubmitSearch,
+  onOpenBackend,
+  announcementText,
+  products,
+  userEmail,
+  userName,
+  onSignIn,
+  onSignOut,
 }: HeaderProps) {
+
   const [searchOpen, setSearchOpen] = useState(false);
   const desktopSearchRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
@@ -49,20 +65,57 @@ export function Header({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const allMatches = searchSiteItems(searchQuery);
+  const allMatches = searchSiteItems(searchQuery, products);
   const dropdownMatches = allMatches.slice(0, 8);
 
   const handleSelectEntry = (entry: SearchResultEntry, index: number) => {
     setSearchOpen(false);
+    if (entry.id === 'page-backend' && onOpenBackend) {
+      onOpenBackend();
+      return;
+    }
     onJumpToResult(entry, index);
+  };
+
+  const handleInputChange = (val: string) => {
+    onSearchChange(val);
+    setSearchOpen(true);
+    const clean = val.trim().toLowerCase();
+    if (
+      (clean === 'back and' ||
+        clean === 'backend' ||
+        clean === 'back-end' ||
+        clean === 'admin' ||
+        clean === 'back and ') &&
+      onOpenBackend
+    ) {
+      setSearchOpen(false);
+      onOpenBackend();
+    }
   };
 
   const handleFormSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!searchQuery.trim()) return;
+    const clean = searchQuery.trim().toLowerCase();
+    if (!clean) return;
     setSearchOpen(false);
+
+    if (
+      (clean === 'backend' ||
+        clean === 'back and' ||
+        clean === 'back-end' ||
+        clean === 'admin' ||
+        clean === 'dashboard') &&
+      onOpenBackend
+    ) {
+      onOpenBackend();
+      return;
+    }
+
     onSubmitSearch();
   };
+
+
 
   const renderDropdown = () => {
     if (!searchOpen || searchQuery.trim().length === 0) return null;
@@ -127,8 +180,9 @@ export function Header({
     <header className="sticky top-0 z-40 w-full bg-white shadow-xs">
       {/* Top Green Announcement Strip matching screenshot */}
       <div className="w-full bg-[#064E2B] text-white text-[11px] sm:text-xs font-medium py-1.5 px-4 text-center">
-        Free Delivery Over Rs. 2000 | 100% Pure Unani Herbal Care
+        {announcementText || 'Free Delivery Over Rs. 2000 | 100% Pure Unani Herbal Care'}
       </div>
+
 
       {/* Main White Header Row */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4 sm:gap-8">
@@ -161,14 +215,12 @@ export function Header({
               type="search"
               value={searchQuery}
               onFocus={() => setSearchOpen(true)}
-              onChange={(e) => {
-                onSearchChange(e.target.value);
-                setSearchOpen(true);
-              }}
+              onChange={(e) => handleInputChange(e.target.value)}
               placeholder="Search herbs, oils, majoon, baskets, or remedies..."
               aria-label="Search herbal products"
               className="w-full h-10 pl-4 pr-16 rounded-lg border border-stone-300 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15 transition-colors"
             />
+
             {searchQuery && (
               <button
                 type="button"
@@ -191,8 +243,35 @@ export function Header({
           {renderDropdown()}
         </div>
 
-        {/* Right Actions: Cart + Order on WhatsApp */}
-        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+        {/* Right Actions: Account + Cart + Order on WhatsApp */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {userEmail ? (
+            <div className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-[#F4F8F5] border border-stone-200 text-xs">
+              <UserIcon className="w-3.5 h-3.5 text-[#064E2B]" />
+              <span className="hidden sm:inline font-semibold text-stone-800 max-w-[96px] truncate">
+                {userName || userEmail.split('@')[0]}
+              </span>
+              <button
+                type="button"
+                onClick={onSignOut}
+                aria-label="Sign out"
+                title="Sign out"
+                className="p-1 rounded hover:bg-stone-200/80 text-stone-600 hover:text-[#064E2B] cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-stone-300 hover:border-[#064E2B] text-stone-700 hover:text-[#064E2B] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Sign In</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenCart}
@@ -208,7 +287,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenWhatsApp}
-            className="inline-flex items-center px-4 sm:px-5 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center px-3 sm:px-5 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Order on WhatsApp
           </button>
@@ -222,14 +301,12 @@ export function Header({
             type="search"
             value={searchQuery}
             onFocus={() => setSearchOpen(true)}
-            onChange={(e) => {
-              onSearchChange(e.target.value);
-              setSearchOpen(true);
-            }}
+            onChange={(e) => handleInputChange(e.target.value)}
             placeholder="Search herbs, oils, baskets..."
             aria-label="Search herbal products"
             className="w-full h-9 pl-3.5 pr-16 rounded-lg border border-stone-300 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B]"
           />
+
           {searchQuery && (
             <button
               type="button"
