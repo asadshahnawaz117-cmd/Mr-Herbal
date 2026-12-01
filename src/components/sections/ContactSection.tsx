@@ -1,13 +1,11 @@
 import { FormEvent, useState } from 'react';
 import {
   CheckCircle2,
-  Eye,
-  EyeOff,
-  Lock,
   Mail,
   MessageCircle,
   MessageSquare,
   Send,
+  User,
 } from 'lucide-react';
 
 interface ContactSectionProps {
@@ -21,10 +19,9 @@ export function ContactSection({
   onSendMessage,
   onOpenWhatsApp,
 }: ContactSectionProps) {
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sentResult, setSentResult] = useState<{
@@ -37,6 +34,7 @@ export function ContactSection({
     e.preventDefault();
     if (sending) return;
 
+    const cleanName = name.trim();
     const cleanEmail = email.trim();
     const cleanMessage = message.trim();
     if (!cleanEmail) {
@@ -47,24 +45,22 @@ export function ContactSection({
       setErrorMsg('Please enter a valid email address (e.g. name@example.com).');
       return;
     }
-    if (!password) {
-      setErrorMsg('Please enter your password.');
-      return;
-    }
     if (!cleanMessage) {
       setErrorMsg('Please enter your message.');
       return;
     }
+
+    const formattedMessage = cleanName ? `${cleanName}: ${cleanMessage}` : cleanMessage;
 
     setSending(true);
     setErrorMsg(null);
     try {
       const id = await onSendMessage({
         email: cleanEmail,
-        message: cleanMessage,
+        message: formattedMessage,
       });
       setSentResult({ id, email: cleanEmail, message: cleanMessage });
-      setPassword('');
+      setName('');
       setMessage('');
     } catch (err) {
       console.error('Failed to send contact message:', err);
@@ -139,6 +135,24 @@ export function ContactSection({
 
               <div>
                 <label
+                  htmlFor="contact-name"
+                  className="block text-xs font-semibold text-stone-700 mb-1.5 flex items-center gap-1.5"
+                >
+                  <User className="w-3.5 h-3.5 text-[#064E2B]" />
+                  <span>Your Name</span>
+                </label>
+                <input
+                  id="contact-name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Enter your name"
+                  className="w-full h-11 px-3.5 rounded-lg border border-stone-300 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15"
+                />
+              </div>
+
+              <div>
+                <label
                   htmlFor="contact-email"
                   className="block text-xs font-semibold text-stone-700 mb-1.5 flex items-center gap-1.5"
                 >
@@ -154,35 +168,6 @@ export function ContactSection({
                   placeholder="you@example.com"
                   className="w-full h-11 px-3.5 rounded-lg border border-stone-300 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15"
                 />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="contact-password"
-                  className="block text-xs font-semibold text-stone-700 mb-1.5 flex items-center gap-1.5"
-                >
-                  <Lock className="w-3.5 h-3.5 text-[#064E2B]" />
-                  <span>Password</span>
-                </label>
-                <div className="relative">
-                  <input
-                    id="contact-password"
-                    required
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter password"
-                    className="w-full h-11 pl-3.5 pr-10 rounded-lg border border-stone-300 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-stone-400 hover:text-[#064E2B] cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
               </div>
 
               <div>

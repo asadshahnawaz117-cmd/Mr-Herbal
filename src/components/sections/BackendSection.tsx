@@ -86,7 +86,7 @@ export function BackendSection({
 
   // Authentication gate state
   const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
-    return sessionStorage.getItem('mrherbal_admin_authenticated') === 'true';
+    return localStorage.getItem('mrherbal_admin_authenticated') === 'true' || sessionStorage.getItem('mrherbal_admin_authenticated') === 'true';
   });
   const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -152,6 +152,7 @@ export function BackendSection({
     e.preventDefault();
     if (passwordInput.trim() === ADMIN_PASSWORD) {
       setIsUnlocked(true);
+      localStorage.setItem('mrherbal_admin_authenticated', 'true');
       sessionStorage.setItem('mrherbal_admin_authenticated', 'true');
       setAuthError(null);
       setPasswordInput('');
@@ -162,6 +163,7 @@ export function BackendSection({
 
   const handleLock = () => {
     setIsUnlocked(false);
+    localStorage.removeItem('mrherbal_admin_authenticated');
     sessionStorage.removeItem('mrherbal_admin_authenticated');
     setPasswordInput('');
   };

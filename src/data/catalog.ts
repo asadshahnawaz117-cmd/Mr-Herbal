@@ -62,6 +62,8 @@ export type SectionPageId =
   | 'hakeem-consult'
   | 'blog'
   | 'contact'
+  | 'about'
+  | 'policies'
   | 'backend';
 
 export interface StoreSettings {
@@ -703,13 +705,13 @@ export const SITE_PAGES: {
     subtitle: 'About MrHerbal Unani Dispensary',
     keywords: 'about us about page company story mrherbal unani',
     image: '/assets/extracted/logo_mark_transparent.png',
-    pageAction: { type: 'modal', modal: 'about' },
+    pageAction: { type: 'view', pageId: 'about' },
   },
   {
     id: 'page-contact',
-    title: 'Contact Page',
-    subtitle: 'Send Message via Email & Password Form',
-    keywords: 'contact us contact page content page email password message support helpline',
+    title: 'Contact Us',
+    subtitle: 'Send Us a Message — Support & Inquiries',
+    keywords: 'contact us contact page email message support helpline',
     image: '/assets/extracted/logo_mark_transparent.png',
     pageAction: { type: 'view', pageId: 'contact' },
   },
@@ -768,7 +770,7 @@ export const SITE_PAGES: {
     subtitle: 'Quality Guarantee & Privacy Terms',
     keywords: 'our policies policy privacy terms guarantee page',
     image: '/assets/extracted/logo_mark_transparent.png',
-    pageAction: { type: 'modal', modal: 'policies' },
+    pageAction: { type: 'view', pageId: 'policies' },
   },
   {
     id: 'page-categories',

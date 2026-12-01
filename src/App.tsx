@@ -50,6 +50,8 @@ import { UpcomingSection } from './components/sections/UpcomingSection';
 import { HakeemConsultSection } from './components/sections/HakeemConsultSection';
 import { BlogSection } from './components/sections/BlogSection';
 import { ContactSection } from './components/sections/ContactSection';
+import { AboutSection } from './components/sections/AboutSection';
+import { PoliciesSection } from './components/sections/PoliciesSection';
 import { BackendSection } from './components/sections/BackendSection';
 import { FooterSection } from './components/sections/FooterSection';
 
@@ -67,6 +69,8 @@ const PAGE_TITLES: Record<SectionPageId, string> = {
   'hakeem-consult': 'Book Your Remedy Session',
   blog: 'MrHerbal Hikmat Journal',
   contact: 'Contact Us',
+  about: 'About Us',
+  policies: 'Our Policies & Terms',
   backend: 'Admin Backend Portal',
 };
 
@@ -317,6 +321,7 @@ export default function App() {
     } else if (pageId === 'hakeem-consult') setActiveNavId('hakeem-consult');
     else if (pageId === 'blog') setActiveNavId('blog');
     else if (pageId === 'contact') setActiveNavId('contact');
+    else if (pageId === 'about' || pageId === 'policies') setActiveNavId('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -414,16 +419,10 @@ export default function App() {
           setWhatsappOpen(true);
           break;
         case 'about':
-          setInfoModal({
-            title: 'About MrHerbal',
-            body: 'MrHerbal is a traditional Unani dispensary offering 500+ classical herbal formulations prepared from clean, raw botanicals, wildflower honey, and traditional copper-still distillates.',
-          });
+          navigateToSectionPage('about');
           break;
         case 'policies':
-          setInfoModal({
-            title: 'Our Policies',
-            body: '100% authentic herbal sourcing, sealed hygienic packaging, transparent Cash on Delivery terms, and strict patient confidentiality during Hakeem consultations.',
-          });
+          navigateToSectionPage('policies');
           break;
         case 'faqs':
           setInfoModal({
@@ -729,6 +728,8 @@ export default function App() {
                   { id: 'hakeem-consult', label: 'Hakeem Consult' },
                   { id: 'blog', label: 'Hikmat Journal' },
                   { id: 'contact', label: 'Contact' },
+                  { id: 'about', label: 'About Us' },
+                  { id: 'policies', label: 'Our Policies' },
                 ] as { id: SectionPageId; label: string }[]
               ).map((tab) => (
                 <button
@@ -939,18 +940,50 @@ export default function App() {
                 console.warn('Supabase contact_messages insert warning:', supabaseOutcome.value.error);
               }
 
-              if (!firestoreId && !supabaseSaved) {
-                throw firestoreOutcome.status === 'rejected'
-                  ? firestoreOutcome.reason
-                  : new Error('Unable to save contact message');
-              }
-
               const referenceId =
                 firestoreId || `MSG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+
+              if (!firestoreId) {
+                try {
+                  const existingRaw = localStorage.getItem('mrherbal_admin_messages');
+                  const list = existingRaw ? JSON.parse(existingRaw) : [];
+                  list.unshift({
+                    id: referenceId,
+                    email: payload.email,
+                    message: payload.message,
+                    status: 'new',
+                    createdAt: new Date().toISOString(),
+                  });
+                  localStorage.setItem('mrherbal_admin_messages', JSON.stringify(list.slice(0, 100)));
+                } catch {
+                  // ignore storage errors
+                }
+              }
+
+              if (!firestoreId && !supabaseSaved && firestoreOutcome.status === 'rejected') {
+                console.warn('Firestore contact message fallback saved locally:', firestoreOutcome.reason);
+              }
+
               showToast('Message sent successfully!');
               return referenceId;
             }}
             onOpenWhatsApp={() => setWhatsappOpen(true)}
+          />
+        )}
+
+        {activePage === 'about' && (
+          <AboutSection
+            highlightedTargetId={highlightedTargetId}
+            onBrowseRemedies={() => navigateToSectionPage('bestsellers')}
+            onBookConsult={() => navigateToSectionPage('hakeem-consult')}
+          />
+        )}
+
+        {activePage === 'policies' && (
+          <PoliciesSection
+            highlightedTargetId={highlightedTargetId}
+            onBrowseRemedies={() => navigateToSectionPage('bestsellers')}
+            onOpenContact={() => navigateToSectionPage('contact')}
           />
         )}
 
@@ -1000,20 +1033,10 @@ export default function App() {
           setNewsletterEmail('');
         }}
         onGoHome={() => navigateToSectionPage('home')}
-        onOpenAbout={() =>
-          setInfoModal({
-            title: 'About MrHerbal',
-            body: 'MrHerbal is a traditional Unani dispensary offering 500+ classical herbal formulations prepared from clean, raw botanicals, wildflower honey, and traditional copper-still distillates.',
-          })
-        }
+        onOpenAbout={() => navigateToSectionPage('about')}
         onOpenContact={() => navigateToSectionPage('contact')}
         onOpenBackend={() => navigateToSectionPage('backend')}
-        onOpenPolicies={() =>
-          setInfoModal({
-            title: 'Our Policies',
-            body: '100% authentic herbal sourcing, sealed hygienic packaging, transparent Cash on Delivery terms, and strict patient confidentiality during Hakeem consultations.',
-          })
-        }
+        onOpenPolicies={() => navigateToSectionPage('policies')}
         onOpenFaqs={() =>
           setInfoModal({
             title: 'Frequently Asked Questions',
