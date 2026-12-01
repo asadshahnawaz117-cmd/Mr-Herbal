@@ -127,14 +127,16 @@ export default function App() {
   // Newsletter & Toast State
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterDone, setNewsletterDone] = useState(false);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<{ text: string; showCart?: boolean } | null>(null);
   const [infoModal, setInfoModal] = useState<{ title: string; body: string } | null>(null);
   const [adminBoxOpen, setAdminBoxOpen] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [signInError, setSignInError] = useState<string | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
+  const showToast = useCallback((text: string, showCart = true) => {
+    setToastMsg({ text, showCart });
     setTimeout(() => {
-      setToastMsg((prev) => (prev === msg ? null : prev));
+      setToastMsg((prev) => (prev?.text === text ? null : prev));
     }, 2800);
   }, []);
 
@@ -190,15 +192,49 @@ export default function App() {
   }, [authReady, currentUser]);
 
   const handleSignIn = useCallback(async () => {
+    if (signingIn) return;
+    setSigningIn(true);
+    setSignInError(null);
+    const localCartSnapshot = [...cart];
     try {
       const result = await signInWithPopup(auth, googleAuthProvider);
       if (result.user) {
-        showToast(`Signed in as ${result.user.displayName || result.user.email || 'Patient'}`);
+        if (result.user.emailVerified && localCartSnapshot.length > 0) {
+          await Promise.allSettled(
+            localCartSnapshot.map((item) => upsertCartItem(result.user.uid, item))
+          );
+        }
+        showToast(
+          `Signed in as ${result.user.displayName || result.user.email || 'Patient'}`,
+          false
+        );
       }
-    } catch (error) {
+    } catch (error: unknown) {
+      const authCode =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code || '')
+          : '';
       console.error('Google sign-in error:', error);
+      if (authCode === 'auth/popup-closed-by-user' || authCode === 'auth/cancelled-popup-request') {
+        showToast('Sign-in cancelled', false);
+      } else if (authCode === 'auth/popup-blocked') {
+        setSignInError(
+          'Browser ne Google Sign-In popup block kar diya hai. Neeche "Try Google Sign-In Again" button dabayein ya browser mein popup allow karein.'
+        );
+      } else if (authCode === 'auth/unauthorized-domain') {
+        setSignInError(
+          `Yeh domain (${window.location.hostname}) Firebase Authentication mein authorized nahi hai. Firebase Console > Authentication > Settings > Authorized domains mein is domain ko add karein.`
+        );
+      } else if (authCode === 'auth/network-request-failed') {
+        setSignInError('Internet connection issue — please check your network and try again.');
+      } else {
+        const msg = error instanceof Error ? error.message : 'Unable to sign in right now.';
+        setSignInError(`Sign-in failed (${authCode || 'error'}): ${msg}`);
+      }
+    } finally {
+      setSigningIn(false);
     }
-  }, [showToast]);
+  }, [signingIn, cart, showToast]);
 
   const handleSignOut = useCallback(async () => {
     try {
@@ -206,7 +242,7 @@ export default function App() {
       setCart([]);
       setSavedOrders([]);
       setSavedConsultations([]);
-      showToast('Signed out cleanly');
+      showToast('Signed out cleanly', false);
     } catch (error) {
       console.error('Sign-out error:', error);
     }
@@ -580,6 +616,7 @@ export default function App() {
         products={products}
         userEmail={currentUser?.email ?? null}
         userName={currentUser?.displayName ?? null}
+        signingIn={signingIn}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
       />
@@ -964,7 +1001,7 @@ export default function App() {
                 console.warn('Firestore contact message fallback saved locally:', firestoreOutcome.reason);
               }
 
-              showToast('Message sent successfully!');
+              showToast('Message sent successfully!', false);
               return referenceId;
             }}
             onOpenWhatsApp={() => setWhatsappOpen(true)}
@@ -1055,14 +1092,56 @@ export default function App() {
       {toastMsg && (
         <div className="fixed bottom-5 right-5 z-40 bg-[#064E2B] text-white px-4 py-3 rounded-xl shadow-xl border border-[#E5C143]/40 flex items-center gap-3 text-xs sm:text-sm">
           <CheckCircle2 className="w-4 h-4 text-[#E5C143] shrink-0" />
-          <span className="font-medium">{toastMsg}</span>
-          <button
-            type="button"
-            onClick={() => setCartOpen(true)}
-            className="text-[#E5C143] font-bold underline underline-offset-2 ml-1 cursor-pointer whitespace-nowrap"
-          >
-            View Cart
-          </button>
+          <span className="font-medium">{toastMsg.text}</span>
+          {toastMsg.showCart && (
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="text-[#E5C143] font-bold underline underline-offset-2 ml-1 cursor-pointer whitespace-nowrap"
+            >
+              View Cart
+            </button>
+          )}
+        </div>
+      )}
+
+      {signInError && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
+          <div role="dialog" aria-modal="true" className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-[#064E2B] text-white flex items-center justify-between">
+              <h3 className="text-base font-bold">Google Sign-In</h3>
+              <button
+                type="button"
+                onClick={() => setSignInError(null)}
+                className="p-1 hover:bg-white/10 rounded cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-sm text-stone-700 leading-relaxed">{signInError}</p>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  disabled={signingIn}
+                  onClick={() => {
+                    setSignInError(null);
+                    void handleSignIn();
+                  }}
+                  className="flex-1 py-2.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+                >
+                  {signingIn ? 'Signing in...' : 'Try Google Sign-In Again'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSignInError(null)}
+                  className="px-4 py-2.5 rounded-lg border border-stone-300 text-stone-700 text-sm font-semibold cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
