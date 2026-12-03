@@ -241,10 +241,64 @@ export async function clearStoredCart(uid: string, itemIds: string[]): Promise<v
   }
 }
 
+export function saveAdminLocalOrder(input: {
+  orderId: string;
+  userId?: string;
+  customerName: string;
+  customerEmail?: string;
+  phone: string;
+  city: string;
+  address: string;
+  itemsSummary: string;
+  itemsCount: number;
+  totalAmount: number;
+}): void {
+  try {
+    const existingRaw = localStorage.getItem('mrherbal_admin_all_orders');
+    const list = existingRaw ? JSON.parse(existingRaw) : [];
+    list.unshift({
+      orderId: input.orderId,
+      ...(input.userId ? { userId: input.userId } : {}),
+      customerName: clampStr(input.customerName, 120),
+      ...(input.customerEmail ? { customerEmail: clampStr(input.customerEmail, 254) } : {}),
+      phone: clampStr(input.phone, 25),
+      city: clampStr(input.city, 80),
+      address: clampStr(input.address, 300),
+      itemsSummary: clampStr(input.itemsSummary, 1200),
+      itemsCount: Math.max(1, Math.min(100, Math.round(input.itemsCount))),
+      totalAmount: Math.max(0, Math.min(1000000, Math.round(input.totalAmount))),
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    });
+    localStorage.setItem('mrherbal_admin_all_orders', JSON.stringify(list.slice(0, 100)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function saveGuestOrderRecord(input: {
+  customerName: string;
+  customerEmail?: string;
+  phone: string;
+  city: string;
+  address: string;
+  itemsSummary: string;
+  itemsCount: number;
+  totalAmount: number;
+}): string {
+  const orderId = sanitizeId(`KM-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`);
+  saveAdminLocalOrder({
+    orderId,
+    ...input,
+  });
+  return orderId;
+}
+
 export async function createOrderRecord(
   uid: string,
   input: {
     customerName: string;
+    customerEmail?: string;
     phone: string;
     city: string;
     address: string;
@@ -273,26 +327,11 @@ export async function createOrderRecord(
       updatedAt: serverTimestamp(),
     });
 
-    try {
-      const existingRaw = localStorage.getItem('mrherbal_admin_all_orders');
-      const list = existingRaw ? JSON.parse(existingRaw) : [];
-      list.unshift({
-        orderId,
-        userId: safeUid,
-        customerName: clampStr(input.customerName, 120),
-        phone: clampStr(input.phone, 25),
-        city: clampStr(input.city, 80),
-        address: clampStr(input.address, 300),
-        itemsSummary: clampStr(input.itemsSummary, 1200),
-        itemsCount: Math.max(1, Math.min(100, Math.round(input.itemsCount))),
-        totalAmount: Math.max(0, Math.min(1000000, Math.round(input.totalAmount))),
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-      });
-      localStorage.setItem('mrherbal_admin_all_orders', JSON.stringify(list.slice(0, 100)));
-    } catch {
-      // ignore storage errors
-    }
+    saveAdminLocalOrder({
+      orderId,
+      userId: safeUid,
+      ...input,
+    });
 
     return orderId;
   } catch (error) {

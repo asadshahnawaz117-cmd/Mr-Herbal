@@ -1,6 +1,8 @@
 import { FormEvent, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Calendar, CheckCircle2, Clock, Leaf, PhoneCall, ShieldCheck, ArrowRight } from 'lucide-react';
 import { ConsultationRecord } from '../../lib/db';
+import { AnimatedCheckmark, EASE_PRO, RevealBlock, StaggerGrid, StaggerItem } from '../MotionPrimitives';
 
 interface HakeemConsultSectionProps {
   highlightedTargetId?: string | null;
@@ -76,7 +78,7 @@ export function HakeemConsultSection({
       }`}
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <RevealBlock className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DCEEE1] text-[#064E2B] text-xs font-bold mb-2.5">
               <Leaf className="w-3.5 h-3.5" />
@@ -90,27 +92,31 @@ export function HakeemConsultSection({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            <motion.button
               type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
               onClick={onOpenBlog}
               className="px-4 py-2 rounded-lg border border-[#064E2B] text-[#064E2B] hover:bg-[#DCEEE1] text-xs font-bold transition-colors cursor-pointer"
             >
               Read Hikmat Journal
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
               onClick={onBrowseRemedies}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               <span>Browse Remedies</span>
               <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </motion.button>
           </div>
-        </div>
+        </RevealBlock>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Info Panel */}
-          <div className="lg:col-span-5 space-y-4">
+          <RevealBlock delay={0.05} className="lg:col-span-5 space-y-4">
             <div className="bg-[#064E2B] text-white rounded-2xl p-6 shadow-md space-y-5">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
@@ -166,173 +172,196 @@ export function HakeemConsultSection({
                 ))}
               </div>
             </div>
-          </div>
+          </RevealBlock>
 
           {/* Booking Form Card */}
-          <div className="lg:col-span-7 bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+          <RevealBlock
+            delay={0.1}
+            className="lg:col-span-7 bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden"
+          >
             <div className="px-6 py-4 bg-[#064E2B] text-white flex items-center gap-2">
               <Leaf className="w-5 h-5 text-[#E5C143]" />
               <h2 className="text-base font-bold">Book Your Remedy Session</h2>
             </div>
 
-            {submitted ? (
-              <div className="p-8 text-center space-y-4">
-                <div className="w-14 h-14 mx-auto rounded-full bg-[#DCEEE1] text-[#064E2B] flex items-center justify-center">
-                  <CheckCircle2 className="w-8 h-8" />
-                </div>
-                <h3 className="text-xl font-bold text-stone-900">Remedy Session Scheduled</h3>
-                <p className="text-sm text-stone-600 max-w-md mx-auto">
-                  Thank you, <span className="font-semibold text-stone-900">{form.name}</span>. Our senior Hakeem will contact{' '}
-                  <span className="font-semibold text-stone-900">{form.phone}</span> during{' '}
-                  <span className="font-semibold text-stone-900">{form.slot}</span> regarding{' '}
-                  <span className="font-semibold text-[#064E2B]">{form.concern}</span>.
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={resetForm}
-                    className="px-5 py-2.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-sm font-semibold cursor-pointer"
-                  >
-                    Book Another Session
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onBrowseRemedies}
-                    className="px-5 py-2.5 rounded-lg border border-stone-300 hover:bg-stone-50 text-stone-700 text-sm font-semibold cursor-pointer"
-                  >
-                    Explore Herbal Remedies
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="p-6 space-y-4">
-                <p className="text-xs sm:text-sm text-stone-600">
-                  Fill in your details below and our senior Unani Hakeem will call or message you during your chosen time slot.
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">
-                      Patient Name
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      value={form.name}
-                      onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      placeholder="Enter full name"
-                      className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">
-                      Phone / WhatsApp
-                    </label>
-                    <input
-                      required
-                      type="tel"
-                      value={form.phone}
-                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                      placeholder="03XX-XXXXXXX"
-                      className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B]"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1 flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5" /> Health Concern
-                    </label>
-                    <select
-                      value={form.concern}
-                      onChange={(e) => setForm({ ...form, concern: e.target.value })}
-                      className="w-full h-10 px-2.5 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:border-[#064E2B]"
-                    >
-                      <option>Piles &amp; Gut Care</option>
-                      <option>Joint &amp; Pain Relief</option>
-                      <option>Men&apos;s Vitality</option>
-                      <option>Immunity &amp; Stamina</option>
-                      <option>Skin &amp; Blood Purification</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" /> Preferred Slot
-                    </label>
-                    <select
-                      value={form.slot}
-                      onChange={(e) => setForm({ ...form, slot: e.target.value })}
-                      className="w-full h-10 px-2.5 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:border-[#064E2B]"
-                    >
-                      <option>Morning (10:00 AM - 1:00 PM)</option>
-                      <option>Afternoon (2:00 PM - 5:00 PM)</option>
-                      <option>Evening (5:00 PM - 8:00 PM)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">
-                    Symptoms or Notes (Optional)
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={form.notes}
-                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                    placeholder="Briefly describe your symptoms..."
-                    className="w-full p-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B]"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white text-sm font-bold transition-colors cursor-pointer"
+            <AnimatePresence mode="wait">
+              {submitted ? (
+                <motion.div
+                  key="consult-submitted"
+                  initial={{ opacity: 0, scale: 0.97, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.25, ease: EASE_PRO }}
+                  className="p-8 text-center space-y-4"
                 >
-                  {submitting ? 'Scheduling Session...' : 'Confirm Remedy Session'}
-                </button>
-
-                {!isSignedIn && onSignIn && (
-                  <p className="text-center text-xs text-stone-500">
-                    Want to track your sessions?{' '}
-                    <button
-                      type="button"
-                      onClick={onSignIn}
-                      className="font-bold text-[#064E2B] underline underline-offset-2 cursor-pointer"
-                    >
-                      Sign in with Google
-                    </button>
+                  <div className="w-16 h-16 mx-auto rounded-full bg-[#DCEEE1] text-[#064E2B] flex items-center justify-center">
+                    <AnimatedCheckmark className="w-10 h-10" />
+                  </div>
+                  <h3 className="text-xl font-bold text-stone-900">Remedy Session Scheduled</h3>
+                  <p className="text-sm text-stone-600 max-w-md mx-auto">
+                    Thank you, <span className="font-semibold text-stone-900">{form.name}</span>. Our senior Hakeem will contact{' '}
+                    <span className="font-semibold text-stone-900">{form.phone}</span> during{' '}
+                    <span className="font-semibold text-stone-900">{form.slot}</span> regarding{' '}
+                    <span className="font-semibold text-[#064E2B]">{form.concern}</span>.
                   </p>
-                )}
-              </form>
-            )}
-          </div>
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      onClick={resetForm}
+                      className="px-5 py-2.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-sm font-semibold cursor-pointer"
+                    >
+                      Book Another Session
+                    </motion.button>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      onClick={onBrowseRemedies}
+                      className="px-5 py-2.5 rounded-lg border border-stone-300 hover:bg-stone-50 text-stone-700 text-sm font-semibold cursor-pointer"
+                    >
+                      Explore Herbal Remedies
+                    </motion.button>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.form
+                  key="consult-form"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onSubmit={handleSubmit}
+                  className="p-6 space-y-4"
+                >
+                  <p className="text-xs sm:text-sm text-stone-600">
+                    Fill in your details below and our senior Unani Hakeem will call or message you during your chosen time slot.
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1">
+                        Patient Name
+                      </label>
+                      <input
+                        required
+                        type="text"
+                        value={form.name}
+                        onChange={(e) => setForm({ ...form, name: e.target.value })}
+                        placeholder="Enter full name"
+                        className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B] transition-colors"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1">
+                        Phone / WhatsApp
+                      </label>
+                      <input
+                        required
+                        type="tel"
+                        value={form.phone}
+                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                        placeholder="03XX-XXXXXXX"
+                        className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B] transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1 flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5" /> Health Concern
+                      </label>
+                      <select
+                        value={form.concern}
+                        onChange={(e) => setForm({ ...form, concern: e.target.value })}
+                        className="w-full h-10 px-2.5 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:border-[#064E2B]"
+                      >
+                        <option>Piles &amp; Gut Care</option>
+                        <option>Joint &amp; Pain Relief</option>
+                        <option>Men&apos;s Vitality</option>
+                        <option>Immunity &amp; Stamina</option>
+                        <option>Skin &amp; Blood Purification</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1 flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" /> Preferred Slot
+                      </label>
+                      <select
+                        value={form.slot}
+                        onChange={(e) => setForm({ ...form, slot: e.target.value })}
+                        className="w-full h-10 px-2.5 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:border-[#064E2B]"
+                      >
+                        <option>Morning (10:00 AM - 1:00 PM)</option>
+                        <option>Afternoon (2:00 PM - 5:00 PM)</option>
+                        <option>Evening (5:00 PM - 8:00 PM)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">
+                      Symptoms or Notes (Optional)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={form.notes}
+                      onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                      placeholder="Briefly describe your symptoms..."
+                      className="w-full p-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B] transition-colors"
+                    />
+                  </div>
+
+                  <motion.button
+                    type="submit"
+                    disabled={submitting}
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.98 }}
+                    className="w-full py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white text-sm font-bold transition-colors cursor-pointer"
+                  >
+                    {submitting ? 'Scheduling Session...' : 'Confirm Remedy Session'}
+                  </motion.button>
+
+                  {!isSignedIn && onSignIn && (
+                    <p className="text-center text-xs text-stone-500">
+                      Want to track your sessions?{' '}
+                      <button
+                        type="button"
+                        onClick={onSignIn}
+                        className="font-bold text-[#064E2B] underline underline-offset-2 cursor-pointer"
+                      >
+                        Sign in with Google
+                      </button>
+                    </p>
+                  )}
+                </motion.form>
+              )}
+            </AnimatePresence>
+          </RevealBlock>
         </div>
 
         {isSignedIn && savedConsultations.length > 0 && (
-          <div className="mt-8 bg-white rounded-2xl border border-stone-200 p-5 sm:p-6 space-y-3">
+          <RevealBlock className="mt-8 bg-white rounded-2xl border border-stone-200 p-5 sm:p-6 space-y-3">
             <h3 className="text-sm font-bold text-[#064E2B] uppercase tracking-wide">
               Your Scheduled Remedy Sessions
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {savedConsultations.map((item) => (
-                <div
-                  key={item.consultId}
-                  className="p-3.5 rounded-xl border border-stone-200 bg-[#FAF4DF]/40 space-y-1 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2 font-bold text-stone-900">
-                    <span>{item.concern}</span>
-                    <span className="px-2 py-0.5 rounded bg-[#DCEEE1] text-[#064E2B] text-[10px] uppercase">
-                      {item.status}
-                    </span>
+                <StaggerItem key={item.consultId}>
+                  <div className="p-3.5 rounded-xl border border-stone-200 bg-[#FAF4DF]/40 space-y-1 text-xs">
+                    <div className="flex items-center justify-between gap-2 font-bold text-stone-900">
+                      <span>{item.concern}</span>
+                      <span className="px-2 py-0.5 rounded bg-[#DCEEE1] text-[#064E2B] text-[10px] uppercase">
+                        {item.status}
+                      </span>
+                    </div>
+                    <p className="text-stone-700 font-medium">{item.patientName} · {item.phone}</p>
+                    <p className="text-stone-500">{item.slot}</p>
                   </div>
-                  <p className="text-stone-700 font-medium">{item.patientName} · {item.phone}</p>
-                  <p className="text-stone-500">{item.slot}</p>
-                </div>
+                </StaggerItem>
               ))}
-            </div>
-          </div>
+            </StaggerGrid>
+          </RevealBlock>
         )}
       </div>
     </section>

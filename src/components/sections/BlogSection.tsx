@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, ArrowRight, Leaf } from 'lucide-react';
 import { BLOG_ARTICLES } from '../../data/catalog';
+import { EASE_PRO, RevealBlock } from '../MotionPrimitives';
 
 interface BlogSectionProps {
   highlightedTargetId?: string | null;
@@ -29,7 +31,7 @@ export function BlogSection({
       }`}
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-[#064E2B] text-white rounded-2xl p-6 sm:p-8 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-md">
+        <RevealBlock className="bg-[#064E2B] text-white rounded-2xl p-6 sm:p-8 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-md">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-[#E5C143] text-xs font-bold uppercase tracking-wide">
               <BookOpen className="w-4 h-4" />
@@ -43,93 +45,115 @@ export function BlogSection({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
+            <motion.button
               type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
               onClick={onBookConsult}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#E5C143] hover:bg-[#D8B135] text-[#112A1B] text-xs font-bold transition-colors cursor-pointer"
             >
               <Leaf className="w-3.5 h-3.5" />
               <span>Free Hakeem Consult</span>
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
               onClick={onBrowseRemedies}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/25 text-xs font-bold transition-colors cursor-pointer"
             >
               <span>Shop Remedies</span>
               <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </motion.button>
           </div>
-        </div>
+        </RevealBlock>
 
-        {/* Topic Filter Pills */}
+        {/* Topic Filter Controls */}
         <div className="flex flex-wrap items-center gap-2 mb-6">
-          {topics.map((topic) => (
-            <button
-              key={topic}
-              type="button"
-              onClick={() => setSelectedTopic(topic)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                selectedTopic === topic
-                  ? 'bg-[#064E2B] text-white'
-                  : 'bg-[#FAF4DF] border border-[#E5CE8B] text-[#112A1B] hover:bg-[#DCEEE1]'
-              }`}
-            >
-              {topic}
-            </button>
-          ))}
+          {topics.map((topic) => {
+            const active = selectedTopic === topic;
+            return (
+              <button
+                key={topic}
+                type="button"
+                onClick={() => setSelectedTopic(topic)}
+                className={`relative px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  active
+                    ? 'text-white'
+                    : 'bg-[#FAF4DF] border border-[#E5CE8B] text-[#112A1B] hover:bg-[#DCEEE1]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="blog-topic-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-[#064E2B] z-0"
+                  />
+                )}
+                <span className="relative z-10">{topic}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Articles Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredArticles.map((article) => (
-            <article
-              key={article.id}
-              id={`article-${article.id}`}
-              className="p-5 rounded-2xl border border-stone-200 bg-[#FAF4DF]/45 hover:border-[#064E2B]/40 transition-colors flex flex-col justify-between space-y-4"
-            >
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2 text-xs text-stone-500">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#DCEEE1] text-[#064E2B] font-bold">
-                    {article.category}
-                  </span>
-                  <span className="font-medium">{article.readTime}</span>
+          <AnimatePresence mode="popLayout">
+            {filteredArticles.map((article, idx) => (
+              <motion.article
+                key={article.id}
+                id={`article-${article.id}`}
+                layout
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                whileHover={{ y: -3 }}
+                transition={{ duration: 0.28, delay: idx * 0.04, ease: EASE_PRO }}
+                className="p-5 rounded-2xl border border-stone-200 bg-[#FAF4DF]/45 hover:border-[#064E2B]/40 hover:shadow-md transition-shadow flex flex-col justify-between space-y-4"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs text-stone-500">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#DCEEE1] text-[#064E2B] font-bold">
+                      {article.category}
+                    </span>
+                    <span className="font-medium">{article.readTime}</span>
+                  </div>
+                  <h2 className="text-lg font-bold text-stone-900 leading-snug">
+                    {article.title}
+                  </h2>
+                  <p className="text-sm text-stone-600 leading-relaxed">
+                    {article.excerpt}
+                  </p>
+                  <ul className="space-y-1.5 pt-2 border-t border-stone-200/80">
+                    {article.points.map((pt, ptIdx) => (
+                      <li key={ptIdx} className="text-xs text-stone-700 flex items-start gap-2">
+                        <span className="text-[#064E2B] font-bold">•</span>
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <h2 className="text-lg font-bold text-stone-900 leading-snug">
-                  {article.title}
-                </h2>
-                <p className="text-sm text-stone-600 leading-relaxed">
-                  {article.excerpt}
-                </p>
-                <ul className="space-y-1.5 pt-2 border-t border-stone-200/80">
-                  {article.points.map((pt, idx) => (
-                    <li key={idx} className="text-xs text-stone-700 flex items-start gap-2">
-                      <span className="text-[#064E2B] font-bold">•</span>
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
 
-              <div className="pt-2 flex items-center justify-between border-t border-stone-200/70">
-                <button
-                  type="button"
-                  onClick={onBookConsult}
-                  className="text-xs font-bold text-[#064E2B] hover:underline underline-offset-2 cursor-pointer"
-                >
-                  Ask Hakeem about this
-                </button>
-                <button
-                  type="button"
-                  onClick={onBrowseRemedies}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-stone-700 hover:text-[#064E2B] cursor-pointer"
-                >
-                  <span>View Remedies</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </article>
-          ))}
+                <div className="pt-2 flex items-center justify-between border-t border-stone-200/70">
+                  <button
+                    type="button"
+                    onClick={onBookConsult}
+                    className="text-xs font-bold text-[#064E2B] hover:underline underline-offset-2 cursor-pointer"
+                  >
+                    Ask Hakeem about this
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onBrowseRemedies}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-stone-700 hover:text-[#064E2B] cursor-pointer"
+                  >
+                    <span>View Remedies</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </motion.article>
+            ))}
+          </AnimatePresence>
         </div>
       </div>
     </section>

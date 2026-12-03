@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { CheckCircle2, X, ArrowLeft } from 'lucide-react';
+import { EASE_PRO } from './components/MotionPrimitives';
 import {
   CATALOG_PRODUCTS,
   DEFAULT_STORE_SETTINGS,
@@ -24,6 +26,7 @@ import {
   createOrderRecord,
   OrderRecord,
   removeStoredCartItem,
+  saveGuestOrderRecord,
   subscribeCartItems,
   subscribeUserConsultations,
   subscribeUserOrders,
@@ -636,51 +639,62 @@ export default function App() {
 
   if (activePage === 'backend') {
     return (
-      <div className="min-h-screen flex flex-col bg-[#F6F4EF] text-[#16241B]">
-        <BackendSection
-          products={products}
-          storeSettings={storeSettings}
-          onUpdateProducts={(updated) => {
-            setProducts(updated);
-            try {
-              localStorage.setItem('mrherbal_custom_catalog', JSON.stringify(updated));
-            } catch (err) {
-              console.error('Storage error:', err);
-            }
-            showToast('Products aur prices mein tabdali update ho gayi!', false);
-          }}
-          onUpdateStoreSettings={(updated) => {
-            setStoreSettings(updated);
-            try {
-              localStorage.setItem('mrherbal_store_settings', JSON.stringify(updated));
-            } catch (err) {
-              console.error('Storage error:', err);
-            }
-            showToast('Storefront settings update ho gayin!', false);
-          }}
-          onResetFactoryProducts={() => {
-            setProducts(CATALOG_PRODUCTS);
-            try {
-              localStorage.removeItem('mrherbal_custom_catalog');
-            } catch (err) {
-              console.error('Storage error:', err);
-            }
-            showToast('Catalog factory defaults par reset ho gaya.', false);
-          }}
-          onGoToStorefront={() => navigateToSectionPage('home')}
-        />
-        {toastMsg && (
-          <div className="fixed bottom-5 right-5 z-40 bg-[#064E2B] text-white px-4 py-3 rounded-xl shadow-xl border border-[#E5C143]/40 flex items-center gap-3 text-xs sm:text-sm">
-            <CheckCircle2 className="w-4 h-4 text-[#E5C143] shrink-0" />
-            <span className="font-medium">{toastMsg.text}</span>
-          </div>
-        )}
-      </div>
+      <MotionConfig reducedMotion="user">
+        <div className="min-h-screen flex flex-col bg-[#F6F4EF] text-[#16241B]">
+          <BackendSection
+            products={products}
+            storeSettings={storeSettings}
+            onUpdateProducts={(updated) => {
+              setProducts(updated);
+              try {
+                localStorage.setItem('mrherbal_custom_catalog', JSON.stringify(updated));
+              } catch (err) {
+                console.error('Storage error:', err);
+              }
+              showToast('Products aur prices mein tabdali update ho gayi!', false);
+            }}
+            onUpdateStoreSettings={(updated) => {
+              setStoreSettings(updated);
+              try {
+                localStorage.setItem('mrherbal_store_settings', JSON.stringify(updated));
+              } catch (err) {
+                console.error('Storage error:', err);
+              }
+              showToast('Storefront settings update ho gayin!', false);
+            }}
+            onResetFactoryProducts={() => {
+              setProducts(CATALOG_PRODUCTS);
+              try {
+                localStorage.removeItem('mrherbal_custom_catalog');
+              } catch (err) {
+                console.error('Storage error:', err);
+              }
+              showToast('Catalog factory defaults par reset ho gaya.', false);
+            }}
+            onGoToStorefront={() => navigateToSectionPage('home')}
+          />
+          <AnimatePresence>
+            {toastMsg && (
+              <motion.div
+                initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 12, scale: 0.96 }}
+                transition={{ duration: 0.2, ease: EASE_PRO }}
+                className="fixed bottom-5 right-5 z-40 bg-[#064E2B] text-white px-4 py-3 rounded-xl shadow-xl border border-[#E5C143]/40 flex items-center gap-3 text-xs sm:text-sm"
+              >
+                <CheckCircle2 className="w-4 h-4 text-[#E5C143] shrink-0" />
+                <span className="font-medium">{toastMsg.text}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </MotionConfig>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#16241B]">
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen flex flex-col bg-white text-[#16241B]">
       <Header
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
@@ -715,9 +729,16 @@ export default function App() {
 
 
       {/* STICKY SEARCH MATCH NAVIGATOR */}
-      {searchQuery.trim().length > 0 && (
-        <div className="sticky top-[132px] sm:top-[116px] z-30 bg-[#FAF4DF]/95 backdrop-blur-xs border-b-2 border-[#E5C143] shadow-sm">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <AnimatePresence>
+        {searchQuery.trim().length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18, ease: EASE_PRO }}
+            className="sticky top-[132px] sm:top-[116px] z-30 bg-[#FAF4DF]/95 backdrop-blur-xs border-b-2 border-[#E5C143] shadow-sm"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
             {currentMatch ? (
               <>
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -817,12 +838,20 @@ export default function App() {
               </div>
             )}
           </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* SEPARATE SECTION PAGE BAR — Visible whenever a single section page is opened */}
-      {activePage !== 'home' && (
-        <div className="bg-[#F4F8F5] border-b border-stone-200">
+      <AnimatePresence>
+        {activePage !== 'home' && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18, ease: EASE_PRO }}
+            className="bg-[#F4F8F5] border-b border-stone-200"
+          >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <button
@@ -860,26 +889,45 @@ export default function App() {
                   { id: 'about', label: 'About Us' },
                   { id: 'policies', label: 'Our Policies' },
                 ] as { id: SectionPageId; label: string }[]
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => navigateToSectionPage(tab.id)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
-                    activePage === tab.id
-                      ? 'bg-[#E5C143] text-[#112A1B]'
-                      : 'bg-white border border-stone-200 text-stone-700 hover:bg-[#DCEEE1]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              ).map((tab) => {
+                const active = activePage === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => navigateToSectionPage(tab.id)}
+                    className={`relative px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                      active
+                        ? 'text-[#112A1B]'
+                        : 'bg-white border border-stone-200 text-stone-700 hover:bg-[#DCEEE1]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="section-page-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-full bg-[#E5C143] z-0"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <main className="flex-1">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activePage}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: EASE_PRO }}
+          >
         {activePage === 'home' && (
           <>
             <HeroSection
@@ -1115,6 +1163,8 @@ export default function App() {
             onOpenContact={() => navigateToSectionPage('contact')}
           />
         )}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       <FooterSection
@@ -1146,84 +1196,124 @@ export default function App() {
         onSelectCategory={handleSelectCategory}
       />
 
-      {toastMsg && (
-        <div className="fixed bottom-5 right-5 z-40 bg-[#064E2B] text-white px-4 py-3 rounded-xl shadow-xl border border-[#E5C143]/40 flex items-center gap-3 text-xs sm:text-sm">
-          <CheckCircle2 className="w-4 h-4 text-[#E5C143] shrink-0" />
-          <span className="font-medium">{toastMsg.text}</span>
-          {toastMsg.showCart && (
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              className="text-[#E5C143] font-bold underline underline-offset-2 ml-1 cursor-pointer whitespace-nowrap"
-            >
-              View Cart
-            </button>
-          )}
-        </div>
-      )}
-
-      {signInError && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
-          <div role="dialog" aria-modal="true" className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 bg-[#064E2B] text-white flex items-center justify-between">
-              <h3 className="text-base font-bold">Google Sign-In</h3>
+      <AnimatePresence>
+        {toastMsg && (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.2, ease: EASE_PRO }}
+            className="fixed bottom-5 right-5 z-40 bg-[#064E2B] text-white px-4 py-3 rounded-xl shadow-xl border border-[#E5C143]/40 flex items-center gap-3 text-xs sm:text-sm"
+          >
+            <CheckCircle2 className="w-4 h-4 text-[#E5C143] shrink-0" />
+            <span className="font-medium">{toastMsg.text}</span>
+            {toastMsg.showCart && (
               <button
                 type="button"
-                onClick={() => setSignInError(null)}
-                className="p-1 hover:bg-white/10 rounded cursor-pointer"
+                onClick={() => setCartOpen(true)}
+                className="text-[#E5C143] font-bold underline underline-offset-2 ml-1 cursor-pointer whitespace-nowrap"
               >
-                <X className="w-5 h-5" />
+                View Cart
               </button>
-            </div>
-            <div className="p-5 space-y-4">
-              <p className="text-sm text-stone-700 leading-relaxed">{signInError}</p>
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <button
-                  type="button"
-                  disabled={signingIn}
-                  onClick={() => {
-                    setSignInError(null);
-                    void handleSignIn();
-                  }}
-                  className="flex-1 py-2.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
-                >
-                  {signingIn ? 'Signing in...' : 'Try Google Sign-In Again'}
-                </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {signInError && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.2, ease: EASE_PRO }}
+              className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
+            >
+              <div className="px-5 py-4 bg-[#064E2B] text-white flex items-center justify-between">
+                <h3 className="text-base font-bold">Google Sign-In</h3>
                 <button
                   type="button"
                   onClick={() => setSignInError(null)}
-                  className="px-4 py-2.5 rounded-lg border border-stone-300 text-stone-700 text-sm font-semibold cursor-pointer"
+                  className="p-1 hover:bg-white/10 rounded cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="p-5 space-y-4">
+                <p className="text-sm text-stone-700 leading-relaxed">{signInError}</p>
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <button
+                    type="button"
+                    disabled={signingIn}
+                    onClick={() => {
+                      setSignInError(null);
+                      void handleSignIn();
+                    }}
+                    className="flex-1 py-2.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+                  >
+                    {signingIn ? 'Signing in...' : 'Try Google Sign-In Again'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSignInError(null)}
+                    className="px-4 py-2.5 rounded-lg border border-stone-300 text-stone-700 text-sm font-semibold cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {infoModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.2, ease: EASE_PRO }}
+              className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
+            >
+              <div className="px-5 py-4 bg-[#064E2B] text-white flex items-center justify-between">
+                <h3 className="text-base font-bold">{infoModal.title}</h3>
+                <button type="button" onClick={() => setInfoModal(null)} className="p-1 hover:bg-white/10 rounded cursor-pointer">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="p-5 space-y-4">
+                <p className="text-sm text-stone-700 leading-relaxed">{infoModal.body}</p>
+                <button
+                  type="button"
+                  onClick={() => setInfoModal(null)}
+                  className="w-full py-2.5 rounded-lg bg-[#064E2B] text-white text-sm font-semibold cursor-pointer"
                 >
                   Close
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {infoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
-          <div role="dialog" aria-modal="true" className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 bg-[#064E2B] text-white flex items-center justify-between">
-              <h3 className="text-base font-bold">{infoModal.title}</h3>
-              <button type="button" onClick={() => setInfoModal(null)} className="p-1 hover:bg-white/10 rounded cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-5 space-y-4">
-              <p className="text-sm text-stone-700 leading-relaxed">{infoModal.body}</p>
-              <button
-                type="button"
-                onClick={() => setInfoModal(null)}
-                className="w-full py-2.5 rounded-lg bg-[#064E2B] text-white text-sm font-semibold cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <CartDrawer
         open={cartOpen}
@@ -1237,11 +1327,14 @@ export default function App() {
           setWhatsappOpen(true);
         }}
         isSignedIn={Boolean(currentUser && currentUser.emailVerified)}
+        userEmail={currentUser?.email || null}
         savedOrders={savedOrders}
         onSignIn={handleSignIn}
         onPlaceOrder={async (payload) => {
-          if (!currentUser || !currentUser.emailVerified) return null;
-          return createOrderRecord(currentUser.uid, payload);
+          if (currentUser && currentUser.emailVerified) {
+            return createOrderRecord(currentUser.uid, payload);
+          }
+          return saveGuestOrderRecord(payload);
         }}
       />
 
@@ -1270,43 +1363,46 @@ export default function App() {
         onClose={() => setActiveUpcoming(null)}
       />
 
-      {adminBoxOpen && (
-        <BackendSection
-          isModal={true}
-          onClose={() => setAdminBoxOpen(false)}
-          products={products}
-          storeSettings={storeSettings}
-          onUpdateProducts={(updated) => {
-            setProducts(updated);
-            try {
-              localStorage.setItem('mrherbal_custom_catalog', JSON.stringify(updated));
-            } catch (err) {
-              console.error('Storage error:', err);
-            }
-            showToast('Products aur prices mein tabdali update ho gayi!');
-          }}
-          onUpdateStoreSettings={(updated) => {
-            setStoreSettings(updated);
-            try {
-              localStorage.setItem('mrherbal_store_settings', JSON.stringify(updated));
-            } catch (err) {
-              console.error('Storage error:', err);
-            }
-            showToast('Storefront settings update ho gayin!');
-          }}
-          onResetFactoryProducts={() => {
-            setProducts(CATALOG_PRODUCTS);
-            try {
-              localStorage.removeItem('mrherbal_custom_catalog');
-            } catch (err) {
-              console.error('Storage error:', err);
-            }
-            showToast('Catalog factory defaults par reset ho gaya.');
-          }}
-          onGoToStorefront={() => setAdminBoxOpen(false)}
-        />
-      )}
-    </div>
+      <AnimatePresence>
+        {adminBoxOpen && (
+          <BackendSection
+            isModal={true}
+            onClose={() => setAdminBoxOpen(false)}
+            products={products}
+            storeSettings={storeSettings}
+            onUpdateProducts={(updated) => {
+              setProducts(updated);
+              try {
+                localStorage.setItem('mrherbal_custom_catalog', JSON.stringify(updated));
+              } catch (err) {
+                console.error('Storage error:', err);
+              }
+              showToast('Products aur prices mein tabdali update ho gayi!');
+            }}
+            onUpdateStoreSettings={(updated) => {
+              setStoreSettings(updated);
+              try {
+                localStorage.setItem('mrherbal_store_settings', JSON.stringify(updated));
+              } catch (err) {
+                console.error('Storage error:', err);
+              }
+              showToast('Storefront settings update ho gayin!');
+            }}
+            onResetFactoryProducts={() => {
+              setProducts(CATALOG_PRODUCTS);
+              try {
+                localStorage.removeItem('mrherbal_custom_catalog');
+              } catch (err) {
+                console.error('Storage error:', err);
+              }
+              showToast('Catalog factory defaults par reset ho gaya.');
+            }}
+            onGoToStorefront={() => setAdminBoxOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 }
 

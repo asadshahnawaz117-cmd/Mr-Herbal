@@ -1,5 +1,7 @@
+import { motion } from 'motion/react';
 import { ChevronRight, Star } from 'lucide-react';
 import { ProductItem } from '../../data/catalog';
+import { EASE_PRO, RevealBlock, VIEWPORT_ONCE } from '../MotionPrimitives';
 
 interface TodaysDealsSectionProps {
   bundleProducts: ProductItem[];
@@ -37,8 +39,14 @@ export function TodaysDealsSection({
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-center gap-4 mb-6">
-          <span className="hidden sm:block h-[1.5px] w-36 bg-[#E5C143]" />
+        <RevealBlock className="flex items-center justify-center gap-4 mb-6">
+          <motion.span
+            initial={{ scaleX: 0 }}
+            whileInView={{ scaleX: 1 }}
+            viewport={VIEWPORT_ONCE}
+            transition={{ duration: 0.5, ease: EASE_PRO }}
+            className="hidden sm:block h-[1.5px] w-36 bg-[#E5C143] origin-right"
+          />
           <h2 className="text-xl sm:text-2xl font-bold text-center text-[#16241B] whitespace-nowrap">
             {viewMode === 'bundle-only'
               ? 'Bundle Deals'
@@ -46,8 +54,14 @@ export function TodaysDealsSection({
               ? 'SuperDeals'
               : "Today's Deals"}
           </h2>
-          <span className="hidden sm:block h-[1.5px] w-36 bg-[#E5C143]" />
-        </div>
+          <motion.span
+            initial={{ scaleX: 0 }}
+            whileInView={{ scaleX: 1 }}
+            viewport={VIEWPORT_ONCE}
+            transition={{ duration: 0.5, ease: EASE_PRO }}
+            className="hidden sm:block h-[1.5px] w-36 bg-[#E5C143] origin-left"
+          />
+        </RevealBlock>
 
         <div
           className={`grid grid-cols-1 gap-5 sm:gap-6 ${
@@ -55,23 +69,29 @@ export function TodaysDealsSection({
           }`}
         >
           {showBundles && (
-            <div className="bg-white rounded-2xl border border-stone-200/80 shadow-xs p-4 sm:p-5">
+            <RevealBlock
+              delay={0.04}
+              className="bg-white rounded-2xl border border-stone-200/80 shadow-xs p-4 sm:p-5"
+            >
               <div className="flex items-center justify-between gap-3 mb-4">
                 <button
                   type="button"
                   onClick={onOpenBundlePage}
-                  className="text-lg sm:text-xl font-bold text-[#16241B] hover:text-[#064E2B] text-left cursor-pointer"
+                  className="text-lg sm:text-xl font-bold text-[#16241B] hover:text-[#064E2B] text-left transition-colors cursor-pointer"
                 >
                   Bundle Deals
                 </button>
-                <button
+                <motion.button
                   type="button"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={{ duration: 0.15, ease: EASE_PRO }}
                   onClick={onGoToBaskets}
                   className="px-3.5 py-1 rounded-full bg-[#F6CA3D] hover:bg-[#E5C143] text-[#16241B] text-xs font-bold whitespace-nowrap inline-flex items-center gap-1 transition-colors cursor-pointer"
                 >
                   <span>Pick Any 3 from Rs. 1,499</span>
                   <ChevronRight className="w-3.5 h-3.5" />
-                </button>
+                </motion.button>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
@@ -79,10 +99,12 @@ export function TodaysDealsSection({
                   const targetId = `search-target-prod-${bundle.id}`;
                   const isMatched = highlightedTargetId === targetId;
                   return (
-                    <div
+                    <motion.div
                       key={bundle.id}
                       id={targetId}
-                      className={`group flex flex-col items-start text-left scroll-mt-44 rounded-xl p-1 transition-all ${
+                      whileHover={{ y: -3 }}
+                      transition={{ duration: 0.18, ease: EASE_PRO }}
+                      className={`group flex flex-col items-start text-left scroll-mt-44 rounded-xl p-1 transition-shadow ${
                         isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF]/60 shadow-lg scale-[1.02]' : ''
                       }`}
                     >
@@ -95,7 +117,7 @@ export function TodaysDealsSection({
                           src={bundle.image}
                           alt={bundle.name}
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          className="w-full h-full object-cover group-hover:scale-106 transition-transform duration-200"
                         />
                       </button>
                       <div className="flex items-center gap-0.5 mt-2 text-amber-400">
@@ -106,39 +128,46 @@ export function TodaysDealsSection({
                           {bundle.subtitle}
                         </span>
                       </div>
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.95 }}
                         onClick={() => onAddToCart(bundle, 1)}
                         className="mt-0.5 text-sm sm:text-base font-extrabold text-[#16241B] hover:text-[#064E2B] tabular-nums cursor-pointer"
                         title="Click to add bundle to cart"
                       >
                         PKR {bundle.price.toLocaleString()}
-                      </button>
-                    </div>
+                      </motion.button>
+                    </motion.div>
                   );
                 })}
               </div>
-            </div>
+            </RevealBlock>
           )}
 
           {showSupers && (
-            <div className="bg-white rounded-2xl border border-stone-200/80 shadow-xs p-4 sm:p-5">
+            <RevealBlock
+              delay={0.09}
+              className="bg-white rounded-2xl border border-stone-200/80 shadow-xs p-4 sm:p-5"
+            >
               <div className="flex items-center justify-between gap-3 mb-4">
                 <button
                   type="button"
                   onClick={onOpenSuperPage}
-                  className="text-lg sm:text-xl font-bold text-[#16241B] hover:text-[#064E2B] text-left cursor-pointer"
+                  className="text-lg sm:text-xl font-bold text-[#16241B] hover:text-[#064E2B] text-left transition-colors cursor-pointer"
                 >
                   SuperDeals
                 </button>
-                <button
+                <motion.button
                   type="button"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={{ duration: 0.15, ease: EASE_PRO }}
                   onClick={onGoToBestsellers}
                   className="px-3.5 py-1 rounded-full bg-[#E02424] hover:bg-[#C81E1E] text-white text-xs font-bold whitespace-nowrap inline-flex items-center gap-1 transition-colors cursor-pointer"
                 >
                   <span>Up to 50% off</span>
                   <ChevronRight className="w-3.5 h-3.5" />
-                </button>
+                </motion.button>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
@@ -146,10 +175,12 @@ export function TodaysDealsSection({
                   const targetId = `search-target-prod-${deal.id}`;
                   const isMatched = highlightedTargetId === targetId;
                   return (
-                    <div
+                    <motion.div
                       key={deal.id}
                       id={targetId}
-                      className={`group flex flex-col items-start text-left scroll-mt-44 rounded-xl p-1 transition-all ${
+                      whileHover={{ y: -3 }}
+                      transition={{ duration: 0.18, ease: EASE_PRO }}
+                      className={`group flex flex-col items-start text-left scroll-mt-44 rounded-xl p-1 transition-shadow ${
                         isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF]/60 shadow-lg scale-[1.02]' : ''
                       }`}
                     >
@@ -162,11 +193,12 @@ export function TodaysDealsSection({
                           src={deal.image}
                           alt={deal.name}
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          className="w-full h-full object-cover group-hover:scale-106 transition-transform duration-200"
                         />
                       </button>
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.95 }}
                         onClick={() => onAddToCart(deal, 1)}
                         className="mt-2.5 flex flex-wrap items-baseline gap-1.5 cursor-pointer"
                         title="Click to add SuperDeal to cart"
@@ -179,12 +211,12 @@ export function TodaysDealsSection({
                             PKR {deal.originalPrice.toLocaleString()}
                           </span>
                         )}
-                      </button>
-                    </div>
+                      </motion.button>
+                    </motion.div>
                   );
                 })}
               </div>
-            </div>
+            </RevealBlock>
           )}
         </div>
       </div>

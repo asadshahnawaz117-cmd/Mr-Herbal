@@ -1,4 +1,6 @@
 import { useState, useMemo, FormEvent } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { EASE_PRO } from '../MotionPrimitives';
 import {
   Lock,
   Eye,
@@ -25,11 +27,13 @@ import {
   HEALTH_CATEGORIES,
   HealthCategoryId,
 } from '../../data/catalog';
+import { sendOrderAcceptedEmailToCustomer } from '../../lib/email';
 
 export interface AdminOrderEntry {
   orderId: string;
   userId?: string;
   customerName: string;
+  customerEmail?: string;
   phone: string;
   city: string;
   address: string;
@@ -91,6 +95,7 @@ export function BackendSection({
   const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [shakeCount, setShakeCount] = useState(0);
 
   // Active dashboard tab
   const [activeTab, setActiveTab] = useState<
@@ -158,6 +163,7 @@ export function BackendSection({
       setPasswordInput('');
     } else {
       setAuthError('Ghalat Password! Sirf authorized admin hi backend open kar sakta hai.');
+      setShakeCount((c) => c + 1);
     }
   };
 
@@ -246,6 +252,7 @@ export function BackendSection({
     orderId: string,
     status: AdminOrderEntry['status']
   ) => {
+    const targetOrder = ordersList.find((o) => o.orderId === orderId);
     const updated = ordersList.map((o) =>
       o.orderId === orderId ? { ...o, status } : o
     );
@@ -254,6 +261,22 @@ export function BackendSection({
       localStorage.setItem('mrherbal_admin_all_orders', JSON.stringify(updated));
     } catch {
       // ignore
+    }
+
+    if (status === 'confirmed' && targetOrder) {
+      if (targetOrder.customerEmail) {
+        void sendOrderAcceptedEmailToCustomer(targetOrder).then((res) => {
+          setSaveSuccessMsg(
+            res.status === 'sent'
+              ? `Order #${orderId} accepted & confirmation email dispatched to ${targetOrder.customerEmail}!`
+              : `Order #${orderId} confirmed! Acceptance notification queued for ${targetOrder.customerEmail}.`
+          );
+          setTimeout(() => setSaveSuccessMsg(null), 4000);
+        });
+      } else {
+        setSaveSuccessMsg(`Order #${orderId} confirmed!`);
+        setTimeout(() => setSaveSuccessMsg(null), 3000);
+      }
     }
   };
 
@@ -318,7 +341,17 @@ export function BackendSection({
   /* ---------------- 1. PASSWORD LOCK SCREEN ---------------- */
   if (!isUnlocked) {
     const lockCard = (
-      <div className="w-full max-w-md bg-white rounded-2xl border border-stone-200 shadow-2xl overflow-hidden relative">
+      <motion.div
+        key={`lock-card-${shakeCount}`}
+        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        animate={
+          shakeCount > 0
+            ? { opacity: 1, scale: 1, y: 0, x: [-7, 7, -5, 5, -2, 2, 0] }
+            : { opacity: 1, scale: 1, y: 0 }
+        }
+        transition={{ duration: shakeCount > 0 ? 0.36 : 0.28, ease: EASE_PRO }}
+        className="w-full max-w-md bg-white rounded-2xl border border-stone-200 shadow-2xl overflow-hidden relative"
+      >
         {isModal && onClose && (
           <button
             type="button"
@@ -401,14 +434,18 @@ export function BackendSection({
             {isModal ? 'Band Karein (Close Box)' : 'Wapas Storefront Par Jayein'}
           </button>
         </form>
-      </div>
+      </motion.div>
     );
 
     if (isModal) {
       return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-in fade-in duration-150">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
+        >
           {lockCard}
-        </div>
+        </motion.div>
       );
     }
 
@@ -476,88 +513,86 @@ export function BackendSection({
 
 
         {/* Global Feedback Banner */}
-        {saveSuccessMsg && (
-          <div className="p-3.5 rounded-xl bg-[#064E2B] text-white flex items-center justify-between text-xs sm:text-sm font-semibold shadow-md">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#E5C143]" />
-              <span>{saveSuccessMsg}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSaveSuccessMsg(null)}
-              className="text-white/80 hover:text-white"
+        <AnimatePresence>
+          {saveSuccessMsg && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: EASE_PRO }}
+              className="p-3.5 rounded-xl bg-[#064E2B] text-white flex items-center justify-between text-xs sm:text-sm font-semibold shadow-md"
             >
-              Dismiss
-            </button>
-          </div>
-        )}
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#E5C143]" />
+                <span>{saveSuccessMsg}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSaveSuccessMsg(null)}
+                className="text-white/80 hover:text-white cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Navigation Tabs */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('products')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'products'
-                ? 'bg-[#064E2B] text-white shadow-xs'
-                : 'bg-white text-stone-700 hover:bg-stone-100 border border-stone-200'
-            }`}
-          >
-            <Package className="w-4 h-4 text-[#E5C143]" />
-            <span>Products &amp; Prices ({localProducts.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('settings')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'settings'
-                ? 'bg-[#064E2B] text-white shadow-xs'
-                : 'bg-white text-stone-700 hover:bg-stone-100 border border-stone-200'
-            }`}
-          >
-            <Settings className="w-4 h-4 text-[#E5C143]" />
-            <span>Storefront Settings</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('orders')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'orders'
-                ? 'bg-[#064E2B] text-white shadow-xs'
-                : 'bg-white text-stone-700 hover:bg-stone-100 border border-stone-200'
-            }`}
-          >
-            <ShoppingBag className="w-4 h-4 text-[#E5C143]" />
-            <span>Customer Orders ({ordersList.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('messages')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'messages'
-                ? 'bg-[#064E2B] text-white shadow-xs'
-                : 'bg-white text-stone-700 hover:bg-stone-100 border border-stone-200'
-            }`}
-          >
-            <Mail className="w-4 h-4 text-[#E5C143]" />
-            <span>Contact Messages ({messagesList.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('consultations')}
-            className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === 'consultations'
-                ? 'bg-[#064E2B] text-white shadow-xs'
-                : 'bg-white text-stone-700 hover:bg-stone-100 border border-stone-200'
-            }`}
-          >
-            <Calendar className="w-4 h-4 text-[#E5C143]" />
-            <span>Hakeem Consults ({consultsList.length})</span>
-          </button>
+          {(
+            [
+              {
+                id: 'products' as const,
+                icon: Package,
+                label: `Products & Prices (${localProducts.length})`,
+              },
+              {
+                id: 'settings' as const,
+                icon: Settings,
+                label: 'Storefront Settings',
+              },
+              {
+                id: 'orders' as const,
+                icon: ShoppingBag,
+                label: `Customer Orders (${ordersList.length})`,
+              },
+              {
+                id: 'messages' as const,
+                icon: Mail,
+                label: `Contact Messages (${messagesList.length})`,
+              },
+              {
+                id: 'consultations' as const,
+                icon: Calendar,
+                label: `Hakeem Consults (${consultsList.length})`,
+              },
+            ]
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'text-white shadow-xs'
+                    : 'bg-white text-stone-700 hover:bg-stone-100 border border-stone-200'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="backend-active-tab"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-xl bg-[#064E2B] z-0"
+                  />
+                )}
+                <Icon className="w-4 h-4 text-[#E5C143] relative z-10" />
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* TAB 1: PRODUCTS & PRICES MANAGEMENT */}
@@ -890,9 +925,14 @@ export function BackendSection({
                         <td className="py-3 px-4 font-mono font-bold text-stone-900 whitespace-nowrap">
                           {ord.orderId}
                         </td>
-                        <td className="py-3 px-4 min-w-[140px]">
+                        <td className="py-3 px-4 min-w-[160px]">
                           <p className="font-bold text-stone-900">{ord.customerName}</p>
                           <p className="text-stone-500">{ord.phone}</p>
+                          {ord.customerEmail && (
+                            <p className="text-[11px] text-[#064E2B] truncate max-w-[180px]">
+                              {ord.customerEmail}
+                            </p>
+                          )}
                         </td>
                         <td className="py-3 px-4 min-w-[160px]">
                           <p className="font-semibold text-stone-800">{ord.city}</p>
@@ -930,14 +970,25 @@ export function BackendSection({
                           </select>
                         </td>
                         <td className="py-3 px-4 text-center">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteOrder(ord.orderId)}
-                            className="p-1 rounded text-stone-400 hover:text-red-600"
-                            title="Delete Order"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            {ord.status === 'pending' && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateOrderStatus(ord.orderId, 'confirmed')}
+                                className="px-2 py-1 rounded bg-[#064E2B] hover:bg-[#054424] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                              >
+                                Accept Order
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteOrder(ord.orderId)}
+                              className="p-1 rounded text-stone-400 hover:text-red-600 cursor-pointer"
+                              title="Delete Order"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1086,9 +1137,22 @@ export function BackendSection({
         )}
 
         {/* MODAL: ADD NEW PRODUCT */}
-        {showAddModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
-            <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden">
+        <AnimatePresence>
+          {showAddModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 10 }}
+                transition={{ duration: 0.2, ease: EASE_PRO }}
+                className="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
+              >
               <div className="px-6 py-4 bg-[#064E2B] text-white flex items-center justify-between">
                 <h3 className="text-base font-bold">Naya Herbal Product Shamil Karein</h3>
                 <button
@@ -1249,9 +1313,10 @@ export function BackendSection({
                   </button>
                 </div>
               </form>
-            </div>
-          </div>
-        )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
   );
 
@@ -1260,11 +1325,22 @@ export function BackendSection({
 
   if (isModal) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/65 backdrop-blur-sm animate-in fade-in duration-150">
-        <div className="w-full max-w-6xl max-h-[92vh] overflow-y-auto bg-[#F8F7F4] rounded-2xl border border-stone-200 shadow-2xl p-4 sm:p-6">
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.18 }}
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/65 backdrop-blur-sm"
+      >
+        <motion.div
+          initial={{ opacity: 0, scale: 0.97, y: 10 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: EASE_PRO }}
+          className="w-full max-w-6xl max-h-[92vh] overflow-y-auto bg-[#F8F7F4] rounded-2xl border border-stone-200 shadow-2xl p-4 sm:p-6"
+        >
           {dashboardInner}
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
     );
   }
 

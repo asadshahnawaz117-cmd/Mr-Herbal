@@ -1,6 +1,8 @@
+import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { HEALTH_CATEGORIES, HealthCategoryId } from '../../data/catalog';
 import { KararLeafMark } from '../Icons';
+import { EASE_PRO, StaggerGrid, StaggerItem } from '../MotionPrimitives';
 
 interface FooterSectionProps {
   highlightedTargetId: string | null;
@@ -30,7 +32,6 @@ export function FooterSection({
   onOpenPolicies,
   onOpenFaqs,
   onOpenShipping,
-  onOpenBackend,
   onSelectCategory,
 }: FooterSectionProps) {
   return (
@@ -41,8 +42,8 @@ export function FooterSection({
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-3 flex items-center gap-2.5">
+        <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 items-start">
+          <StaggerItem className="lg:col-span-3 flex items-center gap-2.5">
             <KararLeafMark className="w-12 h-12 shrink-0" darkBg />
             <div className="leading-[1.05]">
               <span className="block text-xl font-extrabold text-white whitespace-nowrap">
@@ -52,85 +53,70 @@ export function FooterSection({
                 Pure Hikmat
               </span>
             </div>
-          </div>
+          </StaggerItem>
 
-          <div className="lg:col-span-2 space-y-2">
+          <StaggerItem className="lg:col-span-2 space-y-2">
             <h3 className="text-sm font-bold text-white">Quick Links</h3>
             <ul className="space-y-1.5 text-xs text-emerald-100/90">
-              <li>
-                <button
-                  type="button"
-                  onClick={onGoHome}
-                  className="hover:text-[#E5C143] transition-colors cursor-pointer"
-                >
-                  Home
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={onOpenAbout}
-                  className="hover:text-[#E5C143] transition-colors cursor-pointer"
-                >
-                  About Us
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={onOpenContact}
-                  className="hover:text-[#E5C143] transition-colors cursor-pointer"
-                >
-                  Contact Us
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={onOpenPolicies}
-                  className="hover:text-[#E5C143] transition-colors cursor-pointer"
-                >
-                  Our Policies
-                </button>
-              </li>
+              {[
+                { label: 'Home', action: onGoHome },
+                { label: 'About Us', action: onOpenAbout },
+                { label: 'Contact Us', action: onOpenContact },
+                { label: 'Our Policies', action: onOpenPolicies },
+              ].map((item) => (
+                <li key={item.label}>
+                  <motion.button
+                    type="button"
+                    whileHover={{ x: 2 }}
+                    transition={{ duration: 0.14, ease: EASE_PRO }}
+                    onClick={item.action}
+                    className="hover:text-[#E5C143] transition-colors cursor-pointer"
+                  >
+                    {item.label}
+                  </motion.button>
+                </li>
+              ))}
             </ul>
-          </div>
+          </StaggerItem>
 
-
-          <div className="lg:col-span-2 space-y-2">
+          <StaggerItem className="lg:col-span-2 space-y-2">
             <h3 className="text-sm font-bold text-white">Health Categories</h3>
             <ul className="space-y-1.5 text-xs text-emerald-100/90">
               {HEALTH_CATEGORIES.slice(0, 4).map((cat) => (
                 <li key={cat.id}>
-                  <button
+                  <motion.button
                     type="button"
+                    whileHover={{ x: 2 }}
+                    transition={{ duration: 0.14, ease: EASE_PRO }}
                     onClick={() => onSelectCategory(cat.id)}
                     className="hover:text-[#E5C143] transition-colors cursor-pointer text-left"
                   >
                     {cat.label}
-                  </button>
+                  </motion.button>
                 </li>
               ))}
             </ul>
-          </div>
+          </StaggerItem>
 
-          <div className="lg:col-span-2 space-y-2.5">
+          <StaggerItem className="lg:col-span-2 space-y-2.5">
             <h3 className="text-sm font-bold text-white">Customer Support</h3>
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-emerald-100/90">
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ x: 2 }}
                 onClick={onOpenFaqs}
                 className="hover:text-[#E5C143] transition-colors cursor-pointer"
               >
                 FAQs
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
+                whileHover={{ x: 2 }}
                 onClick={onOpenShipping}
                 className="hover:text-[#E5C143] transition-colors cursor-pointer"
               >
                 Shipping &amp; Returns
-              </button>
+              </motion.button>
             </div>
             <div className="flex items-center gap-2 pt-1">
               <span className="px-2 py-1 rounded bg-white text-[#1A1F71] text-[10px] font-extrabold tracking-tight">
@@ -144,45 +130,59 @@ export function FooterSection({
                 AMEX
               </span>
             </div>
-          </div>
+          </StaggerItem>
 
-          <div className="lg:col-span-3 space-y-2.5">
+          <StaggerItem className="lg:col-span-3 space-y-2.5">
             <h3 className="text-sm font-bold text-white">Newsletter</h3>
-            {newsletterDone ? (
-              <div className="p-2.5 rounded-lg bg-white/10 text-xs text-[#E5C143] flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Subscribed to Karar Matab updates!</span>
-              </div>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (newsletterEmail.trim()) {
-                    onSubmitNewsletter();
-                  }
-                }}
-                className="flex items-stretch h-10 rounded-lg overflow-hidden bg-white"
-              >
-                <input
-                  required
-                  type="email"
-                  value={newsletterEmail}
-                  onChange={(e) => onChangeNewsletterEmail(e.target.value)}
-                  placeholder="Sign up newsletter"
-                  aria-label="Email address for newsletter"
-                  className="flex-1 min-w-0 px-3 text-xs text-stone-800 placeholder:text-stone-400 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  aria-label="Subscribe to newsletter"
-                  className="w-10 bg-[#E5C143] hover:bg-[#D8B135] text-[#112A1B] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+            <AnimatePresence mode="wait">
+              {newsletterDone ? (
+                <motion.div
+                  key="newsletter-done"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: EASE_PRO }}
+                  className="p-2.5 rounded-lg bg-white/10 text-xs text-[#E5C143] flex items-center gap-2"
                 >
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Subscribed to Karar Matab updates!</span>
+                </motion.div>
+              ) : (
+                <motion.form
+                  key="newsletter-form"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (newsletterEmail.trim()) {
+                      onSubmitNewsletter();
+                    }
+                  }}
+                  className="flex items-stretch h-10 rounded-lg overflow-hidden bg-white"
+                >
+                  <input
+                    required
+                    type="email"
+                    value={newsletterEmail}
+                    onChange={(e) => onChangeNewsletterEmail(e.target.value)}
+                    placeholder="Sign up newsletter"
+                    aria-label="Email address for newsletter"
+                    className="flex-1 min-w-0 px-3 text-xs text-stone-800 placeholder:text-stone-400 focus:outline-none"
+                  />
+                  <motion.button
+                    type="submit"
+                    whileTap={{ scale: 0.94 }}
+                    aria-label="Subscribe to newsletter"
+                    className="w-10 bg-[#E5C143] hover:bg-[#D8B135] text-[#112A1B] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                  </motion.button>
+                </motion.form>
+              )}
+            </AnimatePresence>
+          </StaggerItem>
+        </StaggerGrid>
       </div>
     </footer>
   );

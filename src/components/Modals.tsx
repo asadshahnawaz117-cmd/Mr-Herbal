@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   X,
   Plus,
@@ -15,6 +16,11 @@ import {
   Bell,
   BookOpen,
   Star,
+  Mail,
+  Send,
+  Download,
+  ExternalLink,
+  Sparkles,
 } from 'lucide-react';
 import {
   ProductItem,
@@ -22,7 +28,16 @@ import {
   UpcomingProduct,
   BLOG_ARTICLES,
 } from '../data/catalog';
-import { OrderRecord } from '../lib/db';
+import { OrderRecord, saveGuestOrderRecord } from '../lib/db';
+import {
+  OWNER_NOTIFICATION_EMAIL,
+  EmailDispatchStatus,
+  OrderEmailPayload,
+  buildOwnerGmailMailtoUrl,
+  generateOrderReceiptPng,
+  sendOrderEmailToOwner,
+} from '../lib/email';
+import { AnimatedCheckmark, EASE_PRO } from './MotionPrimitives';
 
 export interface CartEntry {
   id: string;
@@ -43,10 +58,12 @@ interface CartDrawerProps {
   onClearCart: () => void;
   onOpenWhatsApp: () => void;
   isSignedIn?: boolean;
+  userEmail?: string | null;
   savedOrders?: OrderRecord[];
   onSignIn?: () => void;
   onPlaceOrder?: (payload: {
     customerName: string;
+    customerEmail?: string;
     phone: string;
     city: string;
     address: string;
@@ -65,6 +82,7 @@ export function CartDrawer({
   onClearCart,
   onOpenWhatsApp,
   isSignedIn = false,
+  userEmail = null,
   savedOrders = [],
   onSignIn,
   onPlaceOrder,
@@ -72,15 +90,21 @@ export function CartDrawer({
   const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
   const [customer, setCustomer] = useState({
     name: '',
+    email: userEmail || '',
     phone: '',
     city: '',
     address: '',
   });
-  const [orderId, setOrderId] = useState('');
-  const [confirmedTotal, setConfirmedTotal] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<EmailDispatchStatus>('sending');
+  const [receiptImageUrl, setReceiptImageUrl] = useState('');
+  const [confirmedPayload, setConfirmedPayload] = useState<OrderEmailPayload | null>(null);
 
-  if (!open) return null;
+  React.useEffect(() => {
+    if (userEmail && !customer.email) {
+      setCustomer((prev) => ({ ...prev, email: userEmail }));
+    }
+  }, [userEmail]);
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const deliveryFee = subtotal >= 2000 || subtotal === 0 ? 0 : 200;
@@ -93,13 +117,16 @@ export function CartDrawer({
     try {
       const itemsSummary = items.map((i) => `${i.name} x${i.quantity}`).join(', ');
       const itemsCount = items.reduce((s, i) => s + i.quantity, 0);
-      let finalOrderId = `KM-${Math.floor(1000 + Math.random() * 9000)}`;
+      const cleanEmail = customer.email.trim();
+      let finalOrderId = `KM-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+
       if (onPlaceOrder) {
         const persistedId = await onPlaceOrder({
-          customerName: customer.name,
-          phone: customer.phone,
-          city: customer.city,
-          address: customer.address,
+          customerName: customer.name.trim(),
+          customerEmail: cleanEmail || undefined,
+          phone: customer.phone.trim(),
+          city: customer.city.trim(),
+          address: customer.address.trim(),
           itemsSummary,
           itemsCount,
           totalAmount: total,
@@ -108,10 +135,37 @@ export function CartDrawer({
           finalOrderId = persistedId;
         }
       }
-      setOrderId(finalOrderId);
-      setConfirmedTotal(total);
+
+      const payload: OrderEmailPayload = {
+        orderId: finalOrderId,
+        customerName: customer.name.trim(),
+        customerEmail: cleanEmail || undefined,
+        phone: customer.phone.trim(),
+        city: customer.city.trim(),
+        address: customer.address.trim(),
+        itemsSummary,
+        itemsCount,
+        subtotal,
+        deliveryFee,
+        totalAmount: total,
+        createdAtIso: new Date().toISOString(),
+        items: items.map((i) => ({
+          name: i.name,
+          quantity: i.quantity,
+          price: i.price,
+        })),
+      };
+
+      const pngUrl = generateOrderReceiptPng(payload);
+      setReceiptImageUrl(pngUrl);
+      setConfirmedPayload(payload);
+      setEmailStatus('sending');
       setStep('confirmed');
       onClearCart();
+
+      void sendOrderEmailToOwner(payload).then((res) => {
+        setEmailStatus(res.status);
+      });
     } finally {
       setSubmitting(false);
     }
@@ -122,95 +176,212 @@ export function CartDrawer({
     onClose();
   };
 
+  const mailtoUrl = confirmedPayload ? buildOwnerGmailMailtoUrl(confirmedPayload) : '#';
+
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Shopping Cart"
-        className="w-full max-w-md bg-white h-full flex flex-col shadow-2xl"
-      >
-        <div className="px-5 py-4 bg-[#064E2B] text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <ShoppingBag className="w-5 h-5 text-[#E5C143]" />
-            <h2 className="text-base font-bold">
-              {step === 'cart' && `Your Herbal Cart (${items.reduce((s, i) => s + i.quantity, 0)})`}
-              {step === 'checkout' && 'Cash on Delivery Checkout'}
-              {step === 'confirmed' && 'Order Confirmed'}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={resetAndClose}
-            aria-label="Close cart"
-            className="p-1.5 rounded-lg hover:bg-white/10 transition-colors"
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]"
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Shopping Cart"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+            className="w-full max-w-md bg-white h-full flex flex-col shadow-2xl"
           >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-5">
-          {step === 'confirmed' ? (
-            <div className="py-6 text-center space-y-4 animate-in fade-in zoom-in-95 duration-300">
-              <div className="relative w-20 h-20 mx-auto">
-                <div className="absolute inset-0 rounded-full bg-[#E5C143]/20 animate-ping" />
-                <div className="relative w-20 h-20 rounded-full bg-[#064E2B] text-[#E5C143] flex items-center justify-center shadow-lg">
-                  <CheckCircle2 className="w-10 h-10 animate-bounce" />
-                </div>
+            <div className="px-5 py-4 bg-[#064E2B] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <ShoppingBag className="w-5 h-5 text-[#E5C143]" />
+                <h2 className="text-base font-bold">
+                  {step === 'cart' && `Your Herbal Cart (${items.reduce((s, i) => s + i.quantity, 0)})`}
+                  {step === 'checkout' && 'Cash on Delivery Checkout'}
+                  {step === 'confirmed' && 'Order Confirmed & Receipt Sent'}
+                </h2>
               </div>
-
-              <div>
-                <span className="inline-block px-3 py-1 rounded-full bg-[#DCEEE1] text-[#064E2B] text-xs font-extrabold uppercase tracking-wider mb-2">
-                  Receipt &amp; Email Confirmation Sent
-                </span>
-                <p className="text-xs font-bold text-[#064E2B]">
-                  Order #{orderId} Confirmed
-                </p>
-                <h3 className="text-xl font-bold text-stone-900 mt-0.5">
-                  JazakAllah Khair, {customer.name || 'Valued Patient'}
-                </h3>
-                <p className="text-xs text-stone-600 mt-1.5 leading-relaxed">
-                  A digital receipt and confirmation summary have been dispatched to your email (<span className="font-semibold text-[#064E2B]">asadshahnawaz117@gmail.com</span>).
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-left text-xs text-emerald-900 space-y-1">
-                <div className="font-bold flex items-center gap-1.5 text-[#064E2B]">
-                  <CheckCircle2 className="w-4 h-4 text-[#16A34A]" />
-                  <span>Karar Matab Order Acceptance Notice</span>
-                </div>
-                <p className="text-stone-700 leading-normal">
-                  &ldquo;Aap ka order accept kar liya gaya hai! Qarare arq aur majoon tayyar ho rahe hain. Agar koi mazeed cheez ya hakeem ki guidance ki zaroorat ho toh batayega.&rdquo;
-                </p>
-              </div>
-
-              <div className="bg-[#FAF4DF] border border-[#E5CE8B] rounded-xl p-4 text-left text-xs space-y-1.5">
-                <div className="flex justify-between">
-                  <span className="text-stone-600">Payable on Delivery</span>
-                  <span className="font-bold text-[#064E2B] tabular-nums">
-                    Rs. {confirmedTotal.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-stone-600">Contact / WhatsApp</span>
-                  <span className="font-medium text-stone-800">{customer.phone}</span>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <span className="text-stone-600 shrink-0">Destination</span>
-                  <span className="font-medium text-stone-800 text-right">
-                    {customer.address}, {customer.city}
-                  </span>
-                </div>
-              </div>
-
               <button
                 type="button"
                 onClick={resetAndClose}
-                className="w-full py-3 rounded-xl bg-[#064E2B] hover:bg-[#054424] text-white font-bold text-sm shadow-md transition-all cursor-pointer"
+                aria-label="Close cart"
+                className="p-1.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
               >
-                Continue Browsing Remedies
+                <X className="w-5 h-5" />
               </button>
             </div>
+
+            <div className="flex-1 overflow-y-auto p-5">
+              {step === 'confirmed' && confirmedPayload ? (
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, ease: EASE_PRO }}
+                  className="py-2 text-center space-y-4"
+                >
+                  {/* Animated Email Dispatch Pipeline */}
+                  <div className="p-3.5 rounded-2xl bg-[#064E2B] text-white shadow-md overflow-hidden relative">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                      <div className="flex items-center gap-1.5 bg-white/15 px-2.5 py-1.5 rounded-lg shrink-0">
+                        <AnimatedCheckmark className="w-4 h-4 text-[#E5C143]" />
+                        <span>#{confirmedPayload.orderId}</span>
+                      </div>
+
+                      {/* Animated Flying Envelope Beam */}
+                      <div className="flex-1 relative h-6 flex items-center justify-center px-1">
+                        <div className="w-full h-[2px] bg-white/20 rounded-full overflow-hidden relative">
+                          <motion.div
+                            initial={{ x: '-100%' }}
+                            animate={{ x: emailStatus === 'sending' ? ['-100%', '100%'] : '0%' }}
+                            transition={
+                              emailStatus === 'sending'
+                                ? { repeat: Infinity, duration: 1.1, ease: 'linear' }
+                                : { duration: 0.45, ease: EASE_PRO }
+                            }
+                            className="h-full w-full bg-[#E5C143]"
+                          />
+                        </div>
+                        <motion.div
+                          initial={{ x: -24, scale: 0.8 }}
+                          animate={
+                            emailStatus === 'sending'
+                              ? { x: [-20, 20], scale: [0.95, 1.08, 0.95] }
+                              : { x: 0, scale: 1 }
+                          }
+                          transition={
+                            emailStatus === 'sending'
+                              ? { repeat: Infinity, duration: 1.1, ease: 'easeInOut' }
+                              : { type: 'spring', stiffness: 360, damping: 24 }
+                          }
+                          className="absolute bg-[#E5C143] text-[#064E2B] p-1 rounded-full shadow-sm"
+                        >
+                          <Send className="w-3 h-3" />
+                        </motion.div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 bg-white/15 px-2.5 py-1.5 rounded-lg max-w-[155px] truncate">
+                        <Mail className="w-3.5 h-3.5 text-[#E5C143] shrink-0" />
+                        <span className="truncate">{OWNER_NOTIFICATION_EMAIL}</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-emerald-100">
+                      <Sparkles className="w-3.5 h-3.5 text-[#E5C143]" />
+                      <span>
+                        {emailStatus === 'sending' && 'Dispatching order alert & digital receipt to email...'}
+                        {emailStatus === 'sent' && `Email alert delivered to ${OWNER_NOTIFICATION_EMAIL}!`}
+                        {emailStatus === 'needs_activation' && '1-time inbox verification sent — check Gmail to activate!'}
+                        {emailStatus === 'fallback_ready' && 'Order saved — tap Gmail button below if offline!'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Animated Emerging Digital Receipt Card */}
+                  <div className="relative pt-1">
+                    <div
+                      aria-hidden="true"
+                      className="mx-3 h-3 rounded-full bg-[#04361D] shadow-inner border border-[#064E2B]/40"
+                    />
+                    <motion.div
+                      initial={{ y: -26, opacity: 0, scaleY: 0.88 }}
+                      animate={{ y: 0, opacity: 1, scaleY: 1 }}
+                      transition={{ duration: 0.62, delay: 0.12, ease: EASE_PRO }}
+                      style={{ transformOrigin: 'top center' }}
+                      className="-mt-1.5 mx-1 rounded-b-2xl border border-t-0 border-[#E5CE8B] bg-[#FAF4DF] p-2.5 shadow-lg relative overflow-hidden"
+                    >
+                      {receiptImageUrl ? (
+                        <img
+                          src={receiptImageUrl}
+                          alt={`Order Receipt #${confirmedPayload.orderId}`}
+                          className="w-full rounded-xl border border-stone-200 shadow-xs bg-white"
+                        />
+                      ) : null}
+
+                      {/* Stamped Verified Seal */}
+                      <motion.div
+                        initial={{ scale: 1.8, opacity: 0, rotate: -18 }}
+                        animate={{ scale: 1, opacity: 1, rotate: -7 }}
+                        transition={{
+                          delay: 0.48,
+                          type: 'spring',
+                          stiffness: 320,
+                          damping: 20,
+                        }}
+                        className="absolute top-5 right-5 px-2.5 py-1 rounded-md border-2 border-[#16A34A] bg-white/95 text-[#064E2B] text-[10px] font-black uppercase tracking-wider shadow-md pointer-events-none"
+                      >
+                        Receipt Dispatched
+                      </motion.div>
+                    </motion.div>
+                  </div>
+
+                  {/* Activation / Fallback Guidance Banner */}
+                  {emailStatus === 'needs_activation' && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-left text-xs text-amber-950 space-y-1">
+                      <p className="font-bold text-amber-900">
+                        1-Time Email Activation Required
+                      </p>
+                      <p className="leading-relaxed">
+                        <span className="font-semibold">{OWNER_NOTIFICATION_EMAIL}</span> par FormSubmit ki verification email gayi hai. Ek martaba us par &ldquo;Activate Form&rdquo; click kar dein taa-ke har naya order foran Gmail inbox mein aaye.
+                      </p>
+                    </div>
+                  )}
+
+                  {emailStatus === 'fallback_ready' && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-left text-xs text-amber-950 space-y-1">
+                      <p className="font-bold text-amber-900">Direct Gmail Backup Ready</p>
+                      <p className="leading-relaxed">
+                        Aap ka order save ho chuka hai. Agar email browser block kar raha ho toh neeche &ldquo;Send via Gmail App&rdquo; par click karke foran bhej dein.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-left text-xs text-emerald-900 space-y-1">
+                    <div className="font-bold flex items-center gap-1.5 text-[#064E2B]">
+                      <CheckCircle2 className="w-4 h-4 text-[#16A34A]" />
+                      <span>Karar Matab Acceptance Notice</span>
+                    </div>
+                    <p className="text-stone-700 leading-normal">
+                      &ldquo;Aap ka order accept kar liya gaya hai! Qarare arq aur majoon tayyar ho rahe hain. Agar koi mazeed cheez ya hakeem ki guidance ki zaroorat ho toh batayega.&rdquo;
+                    </p>
+                  </div>
+
+                  {/* Action Buttons: Download Receipt Image & Gmail Backup */}
+                  <div className="grid grid-cols-2 gap-2">
+                    {receiptImageUrl && (
+                      <a
+                        href={receiptImageUrl}
+                        download={`Karar-Matab-Receipt-${confirmedPayload.orderId}.png`}
+                        className="py-2.5 px-3 rounded-xl border border-[#064E2B]/30 bg-[#FAF4DF] hover:bg-[#F3E9C6] text-[#064E2B] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Save Receipt PNG</span>
+                      </a>
+                    )}
+                    <a
+                      href={mailtoUrl}
+                      className="py-2.5 px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-[#064E2B]" />
+                      <span>Send via Gmail</span>
+                      <ExternalLink className="w-3 h-3 text-stone-400" />
+                    </a>
+                  </div>
+
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.98 }}
+                    onClick={resetAndClose}
+                    className="w-full py-3 rounded-xl bg-[#064E2B] hover:bg-[#054424] text-white font-bold text-sm shadow-md transition-all cursor-pointer"
+                  >
+                    Continue Browsing Remedies
+                  </motion.button>
+                </motion.div>
           ) : items.length === 0 ? (
             <div className="py-14 text-center space-y-3">
               <div className="w-14 h-14 mx-auto rounded-full bg-[#FAF4DF] text-[#064E2B] flex items-center justify-center">
@@ -258,11 +429,17 @@ export function CartDrawer({
                   <span className="font-semibold">Free Nationwide Delivery</span>.
                 </div>
               )}
-              {items.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex gap-3 p-3 rounded-xl border border-stone-200 bg-white items-center"
-                >
+              <AnimatePresence mode="popLayout">
+                {items.map((item) => (
+                  <motion.div
+                    key={item.id}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, x: 24, transition: { duration: 0.16 } }}
+                    transition={{ duration: 0.2, ease: EASE_PRO }}
+                    className="flex gap-3 p-3 rounded-xl border border-stone-200 bg-white items-center"
+                  >
                   <img
                     src={item.image}
                     alt={item.name}
@@ -303,10 +480,11 @@ export function CartDrawer({
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              ))}
+                  </motion.div>
+                ))}
+              </AnimatePresence>
             </div>
           ) : (
             <form id="cod-checkout-form" onSubmit={handleConfirmOrder} className="space-y-4">
@@ -330,6 +508,18 @@ export function CartDrawer({
                   value={customer.name}
                   onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
                   placeholder="e.g. Tariq Mahmood"
+                  className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Your Email <span className="text-stone-400 font-normal">(Receipt &amp; Acceptance Alert)</span>
+                </label>
+                <input
+                  type="email"
+                  value={customer.email}
+                  onChange={(e) => setCustomer({ ...customer, email: e.target.value })}
+                  placeholder="name@example.com"
                   className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B]"
                 />
               </div>
@@ -423,16 +613,19 @@ export function CartDrawer({
                 <button
                   type="submit"
                   form="cod-checkout-form"
-                  className="flex-1 py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white font-semibold text-sm transition-colors cursor-pointer"
+                  disabled={submitting}
+                  className="flex-1 py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
                 >
-                  Confirm COD Order (Rs. {total.toLocaleString()})
+                  {submitting ? 'Confirming & Sending Email...' : `Confirm COD Order (Rs. ${total.toLocaleString()})`}
                 </button>
               </div>
             )}
           </div>
         )}
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -460,9 +653,7 @@ export function CustomBasketModal({
     }
   }, [preset]);
 
-  if (!preset) return null;
-
-  const requiredCount = preset.itemCount ?? 3;
+  const requiredCount = preset?.itemCount ?? 3;
 
   const toggleProduct = (id: string) => {
     if (selectedIds.includes(id)) {
@@ -478,16 +669,28 @@ export function CustomBasketModal({
 
   const retailSum = selectedProducts.reduce((sum, p) => sum + (p.originalPrice || p.price), 0);
   const discountedPrice =
-    selectedProducts.length === requiredCount ? preset.price : Math.round(retailSum * 0.7);
+    preset && selectedProducts.length === requiredCount ? preset.price : Math.round(retailSum * 0.7);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Customize Herbal Basket"
-        className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
-      >
+    <AnimatePresence>
+      {preset && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Customize Herbal Basket"
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.22, ease: EASE_PRO }}
+            className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+          >
         <div className="px-6 py-4 bg-[#064E2B] text-white flex items-center justify-between">
           <div>
             <h3 className="text-lg font-bold">{preset.title}</h3>
@@ -593,8 +796,10 @@ export function CustomBasketModal({
             Add Custom Basket — Rs. {preset.price.toLocaleString()}
           </button>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -612,16 +817,26 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
     setQty(1);
   }, [product]);
 
-  if (!product) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={product.name}
-        className="w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden"
-      >
+    <AnimatePresence>
+      {product && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={product.name}
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.22, ease: EASE_PRO }}
+            className="w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden"
+          >
         <div className="p-6 grid grid-cols-1 sm:grid-cols-5 gap-6 items-start">
           <div className="sm:col-span-2 bg-stone-50 rounded-xl border border-stone-200 p-4 flex items-center justify-center relative">
             {product.discountBadge && (
@@ -705,8 +920,9 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.97 }}
                 onClick={() => {
                   onAddToCart(product, qty);
                   onClose();
@@ -714,12 +930,14 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
                 className="flex-1 h-10 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 Add to Cart
-              </button>
+              </motion.button>
             </div>
           </div>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -739,8 +957,6 @@ export function RemedySessionModal({ open, onClose }: RemedySessionModalProps) {
     notes: '',
   });
 
-  if (!open) return null;
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
@@ -752,13 +968,25 @@ export function RemedySessionModal({ open, onClose }: RemedySessionModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Book Your Remedy Session"
-        className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
-      >
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Book Your Remedy Session"
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.22, ease: EASE_PRO }}
+            className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
+          >
         <div className="px-6 py-4 bg-[#064E2B] text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Leaf className="w-5 h-5 text-[#E5C143]" />
@@ -865,8 +1093,10 @@ export function RemedySessionModal({ open, onClose }: RemedySessionModalProps) {
             </button>
           </form>
         )}
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -880,16 +1110,22 @@ interface WhatsAppOrderModalProps {
 export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalProps) {
   const [copied, setCopied] = useState(false);
   const [sent, setSent] = useState(false);
-
-  if (!open) return null;
+  const [waName, setWaName] = useState('');
+  const [waPhone, setWaPhone] = useState('');
+  const [sending, setSending] = useState(false);
 
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
+  const deliveryFee = subtotal >= 2000 || subtotal === 0 ? 0 : 200;
+  const total = subtotal + deliveryFee;
+
   const orderText =
     items.length > 0
-      ? `Assalam-o-Alaikum Karar Matab,\nI would like to order:\n${items
+      ? `Assalam-o-Alaikum Karar Matab,\n${waName ? `Name: ${waName}\n` : ''}${waPhone ? `Phone: ${waPhone}\n` : ''}I would like to order:\n${items
           .map((i) => `- ${i.name} x${i.quantity} (Rs. ${(i.price * i.quantity).toLocaleString()})`)
-          .join('\n')}\nTotal: Rs. ${subtotal.toLocaleString()} (Cash on Delivery)`
-      : `Assalam-o-Alaikum Karar Matab,\nI would like to place a herbal remedy order and get guidance from your Hakeem.`;
+          .join('\n')}\nTotal: Rs. ${total.toLocaleString()} (Cash on Delivery)`
+      : `Assalam-o-Alaikum Karar Matab,\n${waName ? `Name: ${waName}\n` : ''}${waPhone ? `Phone: ${waPhone}\n` : ''}I would like to place a herbal remedy order and get guidance from your Hakeem.`;
+
+  const whatsappDirectUrl = `https://wa.me/923004829104?text=${encodeURIComponent(orderText)}`;
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(orderText);
@@ -897,14 +1133,70 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleSendWhatsAppAndEmail = async () => {
+    if (sending) return;
+    setSending(true);
+    try {
+      const itemsSummary =
+        items.length > 0
+          ? items.map((i) => `${i.name} x${i.quantity}`).join(', ')
+          : 'WhatsApp Consultation / Herbal Order Inquiry';
+      const itemsCount = items.reduce((s, i) => s + i.quantity, 0) || 1;
+      const orderId = saveGuestOrderRecord({
+        customerName: waName.trim() || 'WhatsApp Customer',
+        phone: waPhone.trim() || 'WhatsApp Desk',
+        city: 'Via WhatsApp',
+        address: 'Confirmed on WhatsApp (+92 300 4829104)',
+        itemsSummary,
+        itemsCount,
+        totalAmount: total,
+      });
+
+      void sendOrderEmailToOwner({
+        orderId,
+        customerName: waName.trim() || 'WhatsApp Customer',
+        phone: waPhone.trim() || 'Via WhatsApp Desk',
+        city: 'Via WhatsApp',
+        address: 'Customer requested order via WhatsApp Desk',
+        itemsSummary,
+        itemsCount,
+        subtotal,
+        deliveryFee,
+        totalAmount: total,
+        createdAtIso: new Date().toISOString(),
+        items: items.map((i) => ({
+          name: i.name,
+          quantity: i.quantity,
+          price: i.price,
+        })),
+      });
+
+      setSent(true);
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Order on WhatsApp"
-        className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
-      >
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Order on WhatsApp"
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.22, ease: EASE_PRO }}
+            className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
+          >
         <div className="px-6 py-4 bg-[#16A34A] text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
             <MessageCircle className="w-5 h-5" />
@@ -917,16 +1209,28 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
 
         <div className="p-6 space-y-4">
           {sent ? (
-            <div className="text-center py-4 space-y-3">
-              <CheckCircle2 className="w-11 h-11 text-[#16A34A] mx-auto" />
-              <h4 className="text-base font-bold text-stone-900">WhatsApp Order Dispatched</h4>
+            <div className="text-center py-3 space-y-3">
+              <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-[#16A34A] flex items-center justify-center">
+                <AnimatedCheckmark className="w-8 h-8" />
+              </div>
+              <h4 className="text-base font-bold text-stone-900">Order Logged &amp; Email Alert Sent</h4>
               <p className="text-sm text-stone-600">
-                Our Karar Matab Patient Desk (+92 300 4829104) has received your herbal order request and will confirm shortly.
+                Order notification bhej di gayi hai ({OWNER_NOTIFICATION_EMAIL}). Neeche button se direct WhatsApp chat open karein:
               </p>
+              <a
+                href={whatsappDirectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Open WhatsApp Chat Now</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
               <button
                 type="button"
                 onClick={() => { setSent(false); onClose(); }}
-                className="w-full py-2.5 rounded-lg bg-[#064E2B] text-white text-sm font-semibold"
+                className="w-full py-2.5 rounded-lg bg-[#064E2B] text-white text-sm font-semibold cursor-pointer"
               >
                 Close
               </button>
@@ -935,6 +1239,22 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
             <>
               <div className="text-xs text-stone-600">
                 Official Karar Matab WhatsApp Desk: <span className="font-bold text-stone-900">+92 300 4829104</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={waName}
+                  onChange={(e) => setWaName(e.target.value)}
+                  placeholder="Your Name (optional)"
+                  className="h-9 px-3 rounded-lg border border-stone-300 text-xs focus:outline-none focus:border-[#16A34A]"
+                />
+                <input
+                  type="tel"
+                  value={waPhone}
+                  onChange={(e) => setWaPhone(e.target.value)}
+                  placeholder="Phone / WhatsApp (optional)"
+                  className="h-9 px-3 rounded-lg border border-stone-300 text-xs focus:outline-none focus:border-[#16A34A]"
+                />
               </div>
               <pre className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-800 whitespace-pre-wrap font-sans leading-relaxed">
                 {orderText}
@@ -950,18 +1270,21 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSent(true)}
-                  className="flex-1 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                  disabled={sending}
+                  onClick={handleSendWhatsAppAndEmail}
+                  className="flex-1 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  Send Order Request
+                  <span>{sending ? 'Sending...' : 'Send Order Request'}</span>
                 </button>
               </div>
             </>
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -980,16 +1303,26 @@ export function UpcomingModal({ item, onClose }: UpcomingModalProps) {
     setContact('');
   }, [item]);
 
-  if (!item) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={item.name}
-        className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
-      >
+    <AnimatePresence>
+      {item && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={item.name}
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.22, ease: EASE_PRO }}
+            className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
+          >
         <div className="px-5 py-4 bg-[#064E2B] text-white flex items-center justify-between">
           <div>
             <span className="text-[11px] font-semibold text-[#E5C143] uppercase tracking-wide">
@@ -1052,23 +1385,35 @@ export function UpcomingModal({ item, onClose }: UpcomingModalProps) {
             </form>
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
 /* ---------------- 7. HIKMAT BLOG MODAL ---------------- */
 export function BlogModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Karar Matab Hikmat Journal"
-        className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col"
-      >
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Karar Matab Hikmat Journal"
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ duration: 0.22, ease: EASE_PRO }}
+            className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col"
+          >
         <div className="px-6 py-4 bg-[#064E2B] text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-[#E5C143]" />
@@ -1100,7 +1445,9 @@ export function BlogModal({ open, onClose }: { open: boolean; onClose: () => voi
             </article>
           ))}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
