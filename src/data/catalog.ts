@@ -76,7 +76,7 @@ export interface StoreSettings {
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   announcementText: 'Free Delivery Over Rs. 2000 | 100% Pure Unani Herbal Care',
   whatsappNumber: '+92 300 4829104',
-  brandTagline: "Nature's Care",
+  brandTagline: 'Pure Hikmat',
   freeDeliveryThreshold: 2000,
 };
 
@@ -110,7 +110,7 @@ export const HERO_SLIDES = [
     badgeBottom: 'Off',
     primaryCta: 'Shop Herbal Deals',
     secondaryCta: 'Book Your Remedy Session',
-    image: '/assets/extracted/hero_products.png',
+    image: '/src/assets/images/karar_matab_hero_products_1796120003402.jpg',
     caption: '360+ classical Unani formulations prepared with pure botanicals.',
   },
   {
@@ -121,7 +121,7 @@ export const HERO_SLIDES = [
     badgeBottom: 'Today',
     primaryCta: 'Shop Herbal Deals',
     secondaryCta: 'Book Your Remedy Session',
-    image: '/assets/extracted/hero_products.png',
+    image: '/src/assets/images/karar_matab_hero_products_1796120003402.jpg',
     caption: 'Pick any 3 classical remedies for gut, immunity, or daily vitality.',
   },
   {
@@ -132,7 +132,7 @@ export const HERO_SLIDES = [
     badgeBottom: 'Off',
     primaryCta: 'Shop Herbal Deals',
     secondaryCta: 'Book Your Remedy Session',
-    image: '/assets/extracted/hero_products.png',
+    image: '/src/assets/images/karar_matab_hero_products_1796120003402.jpg',
     caption: 'Lab-screened roots, seeds, arq distillates, and majoon blends.',
   },
 ];
@@ -278,7 +278,7 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     description:
       'Complete 3-jar digestive reset combining cooling majoon, carminative churna, and soothing stomach elixir.',
     ingredients: ['Triphala', 'Fennel', 'Ajwain', 'Mint Extract'],
-    dosage: 'Follow included MrHerbal dosage chart inside the bundle.',
+    dosage: 'Follow included Karar Matab dosage chart inside the bundle.',
   },
   {
     id: 'bundle-family-care',
@@ -694,16 +694,16 @@ export const SITE_PAGES: {
   {
     id: 'page-home',
     title: 'Home Page',
-    subtitle: 'Full MrHerbal Storefront',
-    keywords: 'home main page top storefront hero banner mrherbal',
+    subtitle: 'Full Karar Matab Storefront',
+    keywords: 'home main page top storefront hero banner karar matab',
     image: '/assets/extracted/logo_mark_transparent.png',
     pageAction: { type: 'view', pageId: 'home' },
   },
   {
     id: 'page-about',
     title: 'About Us',
-    subtitle: 'About MrHerbal Unani Dispensary',
-    keywords: 'about us about page company story mrherbal unani',
+    subtitle: 'About Karar Matab Unani Dispensary',
+    keywords: 'about us about page company story karar matab unani',
     image: '/assets/extracted/logo_mark_transparent.png',
     pageAction: { type: 'view', pageId: 'about' },
   },
@@ -726,7 +726,7 @@ export const SITE_PAGES: {
 
   {
     id: 'page-blog',
-    title: 'MrHerbal Hikmat Journal / Blog',
+    title: 'Karar Matab Hikmat Journal / Blog',
     subtitle: 'Herbal Articles & Wellness Guides',
     keywords: 'blog page articles hikmat journal guides reading health tips',
     image: '/assets/extracted/logo_mark_transparent.png',

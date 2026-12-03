@@ -209,7 +209,7 @@ export function BackendSection({
       originalPrice: Number(newProduct.originalPrice) || Number(newProduct.price),
       discountBadge: newProduct.discountBadge.trim() || undefined,
       weight: newProduct.weight.trim() || 'Standard Pack',
-      description: newProduct.description.trim() || 'MrHerbal pure formulation',
+      description: newProduct.description.trim() || 'Karar Matab pure formulation',
       image: '/assets/extracted/best_1.png',
       rating: 4.9,
       reviewsCount: 1,
@@ -336,7 +336,7 @@ export function BackendSection({
           </div>
           <h1 className="text-xl font-bold tracking-tight">Admin Backend Portal</h1>
           <p className="text-xs text-emerald-100/90 mt-1">
-            MrHerbal Management &amp; Data Control
+            Karar Matab Management &amp; Data Control
           </p>
         </div>
 
@@ -431,7 +431,7 @@ export function BackendSection({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold text-stone-900 tracking-tight">
-                MrHerbal Admin Backend
+                Karar Matab Admin Backend
               </h1>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#DCEEE1] text-[#064E2B]">
                 Authenticated

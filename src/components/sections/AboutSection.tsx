@@ -30,13 +30,13 @@ export function AboutSection({
                 Heritage of Unani Healing
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
-                About MrHerbal · Nature&apos;s Care
+                About Karar Matab · Pure Hikmat
               </h1>
             </div>
           </div>
 
           <p className="text-sm sm:text-base text-stone-700 leading-relaxed">
-            MrHerbal is a traditional Unani dispensary offering 500+ classical herbal formulations prepared from clean, raw botanicals, pure wildflower honey, and traditional copper-still distillates. Our mission is to combine centuries-old Tibb-e-Unani wisdom with rigorous modern quality screening to deliver safe, effective, and natural healing.
+            Karar Matab is a traditional Unani dispensary offering 500+ classical herbal formulations prepared from clean, raw botanicals, pure wildflower honey, and traditional copper-still distillates. Our mission is to combine centuries-old Tibb-e-Unani wisdom with rigorous modern quality screening to deliver safe, effective, and natural healing.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">

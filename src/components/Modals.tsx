@@ -151,22 +151,40 @@ export function CartDrawer({
 
         <div className="flex-1 overflow-y-auto p-5">
           {step === 'confirmed' ? (
-            <div className="py-8 text-center space-y-4">
-              <div className="w-14 h-14 mx-auto rounded-full bg-[#DCEEE1] text-[#064E2B] flex items-center justify-center">
-                <CheckCircle2 className="w-8 h-8" />
+            <div className="py-6 text-center space-y-4 animate-in fade-in zoom-in-95 duration-300">
+              <div className="relative w-20 h-20 mx-auto">
+                <div className="absolute inset-0 rounded-full bg-[#E5C143]/20 animate-ping" />
+                <div className="relative w-20 h-20 rounded-full bg-[#064E2B] text-[#E5C143] flex items-center justify-center shadow-lg">
+                  <CheckCircle2 className="w-10 h-10 animate-bounce" />
+                </div>
               </div>
+
               <div>
-                <p className="text-xs font-semibold text-[#064E2B] uppercase tracking-wide">
+                <span className="inline-block px-3 py-1 rounded-full bg-[#DCEEE1] text-[#064E2B] text-xs font-extrabold uppercase tracking-wider mb-2">
+                  Receipt &amp; Email Confirmation Sent
+                </span>
+                <p className="text-xs font-bold text-[#064E2B]">
                   Order #{orderId} Confirmed
                 </p>
-                <h3 className="text-xl font-bold text-stone-900 mt-1">
+                <h3 className="text-xl font-bold text-stone-900 mt-0.5">
                   JazakAllah Khair, {customer.name || 'Valued Patient'}
                 </h3>
-                <p className="text-sm text-stone-600 mt-2">
-                  Your pure herbal formulations are being prepared at MrHerbal Dispensary for Cash on Delivery.
+                <p className="text-xs text-stone-600 mt-1.5 leading-relaxed">
+                  A digital receipt and confirmation summary have been dispatched to your email (<span className="font-semibold text-[#064E2B]">asadshahnawaz117@gmail.com</span>).
                 </p>
               </div>
-              <div className="bg-[#FAF4DF] border border-[#E5CE8B] rounded-xl p-4 text-left text-sm space-y-1.5">
+
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-left text-xs text-emerald-900 space-y-1">
+                <div className="font-bold flex items-center gap-1.5 text-[#064E2B]">
+                  <CheckCircle2 className="w-4 h-4 text-[#16A34A]" />
+                  <span>Karar Matab Order Acceptance Notice</span>
+                </div>
+                <p className="text-stone-700 leading-normal">
+                  &ldquo;Aap ka order accept kar liya gaya hai! Qarare arq aur majoon tayyar ho rahe hain. Agar koi mazeed cheez ya hakeem ki guidance ki zaroorat ho toh batayega.&rdquo;
+                </p>
+              </div>
+
+              <div className="bg-[#FAF4DF] border border-[#E5CE8B] rounded-xl p-4 text-left text-xs space-y-1.5">
                 <div className="flex justify-between">
                   <span className="text-stone-600">Payable on Delivery</span>
                   <span className="font-bold text-[#064E2B] tabular-nums">
@@ -174,7 +192,7 @@ export function CartDrawer({
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-stone-600">Contact</span>
+                  <span className="text-stone-600">Contact / WhatsApp</span>
                   <span className="font-medium text-stone-800">{customer.phone}</span>
                 </div>
                 <div className="flex justify-between gap-4">
@@ -184,10 +202,11 @@ export function CartDrawer({
                   </span>
                 </div>
               </div>
+
               <button
                 type="button"
                 onClick={resetAndClose}
-                className="w-full py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white font-semibold text-sm transition-colors"
+                className="w-full py-3 rounded-xl bg-[#064E2B] hover:bg-[#054424] text-white font-bold text-sm shadow-md transition-all cursor-pointer"
               >
                 Continue Browsing Remedies
               </button>
@@ -863,10 +882,10 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
   const orderText =
     items.length > 0
-      ? `Assalam-o-Alaikum MrHerbal,\nI would like to order:\n${items
+      ? `Assalam-o-Alaikum Karar Matab,\nI would like to order:\n${items
           .map((i) => `- ${i.name} x${i.quantity} (Rs. ${(i.price * i.quantity).toLocaleString()})`)
           .join('\n')}\nTotal: Rs. ${subtotal.toLocaleString()} (Cash on Delivery)`
-      : `Assalam-o-Alaikum MrHerbal,\nI would like to place a herbal remedy order and get guidance from your Hakeem.`;
+      : `Assalam-o-Alaikum Karar Matab,\nI would like to place a herbal remedy order and get guidance from your Hakeem.`;
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(orderText);
@@ -898,7 +917,7 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
               <CheckCircle2 className="w-11 h-11 text-[#16A34A] mx-auto" />
               <h4 className="text-base font-bold text-stone-900">WhatsApp Order Dispatched</h4>
               <p className="text-sm text-stone-600">
-                Our MrHerbal Patient Desk (+92 300 4829104) has received your herbal order request and will confirm shortly.
+                Our Karar Matab Patient Desk (+92 300 4829104) has received your herbal order request and will confirm shortly.
               </p>
               <button
                 type="button"
@@ -911,7 +930,7 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
           ) : (
             <>
               <div className="text-xs text-stone-600">
-                Official MrHerbal WhatsApp Desk: <span className="font-bold text-stone-900">+92 300 4829104</span>
+                Official Karar Matab WhatsApp Desk: <span className="font-bold text-stone-900">+92 300 4829104</span>
               </div>
               <pre className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-800 whitespace-pre-wrap font-sans leading-relaxed">
                 {orderText}
@@ -1043,13 +1062,13 @@ export function BlogModal({ open, onClose }: { open: boolean; onClose: () => voi
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="MrHerbal Hikmat Journal"
+        aria-label="Karar Matab Hikmat Journal"
         className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col"
       >
         <div className="px-6 py-4 bg-[#064E2B] text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-[#E5C143]" />
-            <h3 className="text-base font-bold">MrHerbal Hikmat Journal</h3>
+            <h3 className="text-base font-bold">Karar Matab Hikmat Journal</h3>
           </div>
           <button type="button" onClick={onClose} className="p-1 hover:bg-white/10 rounded">
             <X className="w-5 h-5" />

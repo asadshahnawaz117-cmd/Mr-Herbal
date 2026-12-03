@@ -7,6 +7,7 @@ import {
   SearchResultEntry,
   searchSiteItems,
 } from '../data/catalog';
+import { KararLeafMark } from './Icons';
 
 interface HeaderProps {
   searchQuery: string;
@@ -188,24 +189,19 @@ export function Header({
 
       {/* Main White Header Row */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4 sm:gap-8">
-        {/* Brand Wordmark using exact extracted MrHerbal logo */}
+        {/* Brand Wordmark matching Karar Matab logo */}
         <button
           type="button"
           onClick={onResetHome}
           className="flex items-center gap-2 shrink-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#064E2B] rounded-md cursor-pointer"
         >
-          <img
-            src="/assets/extracted/logo_mark_transparent.png"
-            alt="MrHerbal Logo"
-            referrerPolicy="no-referrer"
-            className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0"
-          />
-          <div className="leading-tight">
+          <KararLeafMark className="w-11 h-11 sm:w-12 sm:h-12 shrink-0" />
+          <div className="leading-[1.02]">
             <span className="block text-base sm:text-xl font-extrabold text-[#0B4620] tracking-tight whitespace-nowrap">
-              MrHerbal
+              Karar
             </span>
-            <span className="block text-[10px] sm:text-[11px] font-medium italic text-[#1B6B32] -mt-0.5 whitespace-nowrap">
-              Nature&apos;s Care
+            <span className="block text-base sm:text-xl font-extrabold text-[#0B4620] tracking-tight whitespace-nowrap">
+              Matab
             </span>
           </div>
         </button>

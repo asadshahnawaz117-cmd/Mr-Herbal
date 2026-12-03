@@ -118,7 +118,7 @@ export function HakeemConsultSection({
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-[#E5C143] uppercase tracking-wide">
-                    MrHerbal Patient Desk
+                    Karar Matab Patient Desk
                   </p>
                   <h2 className="text-lg font-bold">1-on-1 Hakeem Guidance</h2>
                 </div>

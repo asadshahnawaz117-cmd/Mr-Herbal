@@ -27,7 +27,7 @@ export async function saveContactMessageToSupabase(input: {
   const { error } = await supabase.from('contact_messages').insert({
     name: derivedName,
     email: cleanEmail,
-    project_type: 'MrHerbal Contact',
+    project_type: 'Karar Matab Contact',
     message: cleanMessage,
   });
 

@@ -67,7 +67,7 @@ const PAGE_TITLES: Record<SectionPageId, string> = {
   bestsellers: 'Bestselling Herbal Products & Flash Offers',
   upcoming: 'Upcoming Herbal Formulations',
   'hakeem-consult': 'Book Your Remedy Session',
-  blog: 'MrHerbal Hikmat Journal',
+  blog: 'Karar Matab Hikmat Journal',
   contact: 'Contact Us',
   about: 'About Us',
   policies: 'Our Policies & Terms',
@@ -463,7 +463,7 @@ export default function App() {
         case 'faqs':
           setInfoModal({
             title: 'Frequently Asked Questions',
-            body: 'All MrHerbal remedies are 100% herbal. Orders above Rs. 2,000 qualify for free nationwide Cash on Delivery within 2–4 working days.',
+            body: 'All Karar Matab remedies are 100% herbal. Orders above Rs. 2,000 qualify for free nationwide Cash on Delivery within 2–4 working days.',
           });
           break;
         case 'shipping':
@@ -1077,7 +1077,7 @@ export default function App() {
         onOpenFaqs={() =>
           setInfoModal({
             title: 'Frequently Asked Questions',
-            body: 'All MrHerbal remedies are 100% herbal. Orders above Rs. 2,000 qualify for free nationwide Cash on Delivery within 2–4 working days.',
+            body: 'All Karar Matab remedies are 100% herbal. Orders above Rs. 2,000 qualify for free nationwide Cash on Delivery within 2–4 working days.',
           })
         }
         onOpenShipping={() =>

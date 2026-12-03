@@ -36,7 +36,7 @@ export function BlogSection({
               <span>Unani Wellness Library</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              MrHerbal Hikmat Journal
+              Karar Matab Hikmat Journal
             </h1>
             <p className="text-sm text-emerald-100/90 leading-relaxed">
               Practical guides on Tibb-e-Unani remedies, seasonal botanical habits, Arq distillates, and classical Majoon preparations.

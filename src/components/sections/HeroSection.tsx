@@ -21,7 +21,7 @@ export function HeroSection({
     <section
       id="hero-section"
       aria-label="Featured herbal promotion"
-      className="relative bg-gradient-to-r from-[#04541B] via-[#086E24] to-[#055A1E] text-white overflow-hidden scroll-mt-40"
+      className="relative bg-gradient-to-r from-[#054424] via-[#064E2B] to-[#08492C] text-white overflow-hidden scroll-mt-40"
     >
       <div className="max-w-7xl mx-auto px-10 sm:px-14 lg:px-16 pt-6 pb-4 sm:pt-8 sm:pb-5 relative">
         <button
@@ -89,7 +89,7 @@ export function HeroSection({
           <div className="lg:col-span-6 flex items-center justify-center">
             <img
               src={currentHero.image}
-              alt="MrHerbal classical herbal jars, arq bottles, and pure raw herbs"
+              alt="Karar Matab classical herbal jars, oil bottles, and pure raw herbs"
               referrerPolicy="no-referrer"
               className="w-full max-w-[580px] h-auto object-contain mx-auto select-none [mask-image:radial-gradient(ellipse_88%_88%_at_center,black_68%,transparent_100%)]"
             />

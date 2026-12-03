@@ -26,7 +26,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <div className="max-w-md w-full bg-white rounded-2xl border border-stone-200 p-6 text-center space-y-4 shadow-md">
             <h1 className="text-lg font-bold text-[#064E2B]">Something went wrong</h1>
             <p className="text-sm text-stone-600">
-              Please refresh the page or try signing in again to continue browsing MrHerbal remedies.
+              Please refresh the page or try signing in again to continue browsing Karar Matab remedies.
             </p>
             <button
               type="button"

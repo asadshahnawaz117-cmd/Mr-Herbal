@@ -1,5 +1,6 @@
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { HEALTH_CATEGORIES, HealthCategoryId } from '../../data/catalog';
+import { KararLeafMark } from '../Icons';
 
 interface FooterSectionProps {
   highlightedTargetId: string | null;
@@ -42,18 +43,13 @@ export function FooterSection({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-3 flex items-center gap-2.5">
-            <img
-              src="/assets/extracted/logo_mark_transparent.png"
-              alt="MrHerbal Logo"
-              referrerPolicy="no-referrer"
-              className="w-12 h-12 object-contain shrink-0"
-            />
-            <div className="leading-tight">
+            <KararLeafMark className="w-12 h-12 shrink-0" darkBg />
+            <div className="leading-[1.05]">
               <span className="block text-xl font-extrabold text-white whitespace-nowrap">
-                MrHerbal
+                Karar Matab
               </span>
               <span className="block text-xs italic text-[#D2F0DA] whitespace-nowrap">
-                Nature&apos;s Care
+                Pure Hikmat
               </span>
             </div>
           </div>
@@ -166,7 +162,7 @@ export function FooterSection({
             {newsletterDone ? (
               <div className="p-2.5 rounded-lg bg-white/10 text-xs text-[#E5C143] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Subscribed to MrHerbal updates!</span>
+                <span>Subscribed to Karar Matab updates!</span>
               </div>
             ) : (
               <form
