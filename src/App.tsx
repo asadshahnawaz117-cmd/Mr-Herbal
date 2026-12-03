@@ -156,6 +156,24 @@ export default function App() {
 
 
   useEffect(() => {
+    const checkPathOrHash = () => {
+      const hash = window.location.hash.toLowerCase();
+      const path = window.location.pathname.toLowerCase();
+      if (
+        hash.includes('backend') ||
+        hash.includes('admin') ||
+        path.includes('backend') ||
+        path.includes('admin')
+      ) {
+        setAdminBoxOpen(true);
+      }
+    };
+    checkPathOrHash();
+    window.addEventListener('hashchange', checkPathOrHash);
+    return () => window.removeEventListener('hashchange', checkPathOrHash);
+  }, []);
+
+  useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
       setAuthReady(true);

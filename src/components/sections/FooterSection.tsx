@@ -93,17 +93,6 @@ export function FooterSection({
                   Our Policies
                 </button>
               </li>
-              {onOpenBackend && (
-                <li>
-                  <button
-                    type="button"
-                    onClick={onOpenBackend}
-                    className="hover:text-[#E5C143] transition-colors cursor-pointer inline-flex items-center gap-1 font-semibold"
-                  >
-                    <span>Admin Backend</span>
-                  </button>
-                </li>
-              )}
             </ul>
           </div>
 
