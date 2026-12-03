@@ -719,7 +719,7 @@ export const SITE_PAGES: {
     id: 'page-backend',
     title: 'Admin Backend Portal',
     subtitle: 'Store Controls, Products, Pricing & Customer Orders (Password Protected)',
-    keywords: 'backend back and back-end admin dashboard portal management asadshahnawaz tabdali settings',
+    keywords: 'backend backand back and back-and back-end admin dashboard portal management asadshahnawaz tabdali settings',
     image: '/assets/extracted/logo_mark_transparent.png',
     pageAction: { type: 'view', pageId: 'backend' },
   },

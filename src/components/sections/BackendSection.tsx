@@ -413,7 +413,7 @@ export function BackendSection({
     }
 
     return (
-      <section className="min-h-[75vh] flex items-center justify-center bg-[#F6F4EF] py-12 px-4 sm:px-6">
+      <section className="min-h-screen flex items-center justify-center bg-[#F6F4EF] py-12 px-4 sm:px-6">
         {lockCard}
       </section>
     );

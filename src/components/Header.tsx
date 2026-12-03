@@ -85,11 +85,12 @@ export function Header({
     setSearchOpen(true);
     const clean = val.trim().toLowerCase();
     if (
-      (clean === 'back and' ||
+      (clean === 'backand' ||
+        clean === 'back and' ||
+        clean === 'back-and' ||
         clean === 'backend' ||
         clean === 'back-end' ||
-        clean === 'admin' ||
-        clean === 'back and ') &&
+        clean === 'admin') &&
       onOpenBackend
     ) {
       setSearchOpen(false);
@@ -104,8 +105,10 @@ export function Header({
     setSearchOpen(false);
 
     if (
-      (clean === 'backend' ||
+      (clean === 'backand' ||
+        clean === 'backend' ||
         clean === 'back and' ||
+        clean === 'back-and' ||
         clean === 'back-end' ||
         clean === 'admin' ||
         clean === 'dashboard') &&

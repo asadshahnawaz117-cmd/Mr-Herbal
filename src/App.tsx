@@ -75,9 +75,33 @@ const PAGE_TITLES: Record<SectionPageId, string> = {
 };
 
 
+function isBackendLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  let hash = '';
+  let path = '';
+  try {
+    hash = decodeURIComponent(window.location.hash || '').toLowerCase();
+    path = decodeURIComponent(window.location.pathname || '').toLowerCase();
+  } catch {
+    hash = (window.location.hash || '').toLowerCase();
+    path = (window.location.pathname || '').toLowerCase();
+  }
+  const combined = `${path} ${hash}`;
+  return (
+    combined.includes('backand') ||
+    combined.includes('backend') ||
+    combined.includes('back-and') ||
+    combined.includes('back-end') ||
+    combined.includes('back and') ||
+    combined.includes('admin')
+  );
+}
+
 export default function App() {
   const [heroIndex, setHeroIndex] = useState(0);
-  const [activePage, setActivePage] = useState<SectionPageId>('home');
+  const [activePage, setActivePage] = useState<SectionPageId>(() =>
+    isBackendLocation() ? 'backend' : 'home'
+  );
   const [activeNavId, setActiveNavId] = useState('home');
   const [selectedCategory, setSelectedCategory] = useState<HealthCategoryId>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -144,7 +168,9 @@ export default function App() {
     setSearchQuery(query);
     const clean = query.trim().toLowerCase();
     if (
+      clean === 'backand' ||
       clean === 'back and' ||
+      clean === 'back-and' ||
       clean === 'backend' ||
       clean === 'back-end' ||
       clean === 'admin'
@@ -157,15 +183,11 @@ export default function App() {
 
   useEffect(() => {
     const checkPathOrHash = () => {
-      const hash = window.location.hash.toLowerCase();
-      const path = window.location.pathname.toLowerCase();
-      if (
-        hash.includes('backend') ||
-        hash.includes('admin') ||
-        path.includes('backend') ||
-        path.includes('admin')
-      ) {
+      if (isBackendLocation()) {
         setActivePage('backend');
+        setAdminBoxOpen(false);
+      } else {
+        setActivePage((prev) => (prev === 'backend' ? 'home' : prev));
       }
     };
     checkPathOrHash();
@@ -367,6 +389,9 @@ export default function App() {
     if (pageId === 'backend') {
       setAdminBoxOpen(true);
       return;
+    }
+    if (isBackendLocation()) {
+      window.history.replaceState(null, '', '/');
     }
     setActivePage(pageId);
     setHighlightedTargetId(null);
@@ -608,6 +633,51 @@ export default function App() {
 
   const currentMatch =
     globalSearchResults[activeSearchMatchIdx] ?? globalSearchResults[0] ?? null;
+
+  if (activePage === 'backend') {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F6F4EF] text-[#16241B]">
+        <BackendSection
+          products={products}
+          storeSettings={storeSettings}
+          onUpdateProducts={(updated) => {
+            setProducts(updated);
+            try {
+              localStorage.setItem('mrherbal_custom_catalog', JSON.stringify(updated));
+            } catch (err) {
+              console.error('Storage error:', err);
+            }
+            showToast('Products aur prices mein tabdali update ho gayi!', false);
+          }}
+          onUpdateStoreSettings={(updated) => {
+            setStoreSettings(updated);
+            try {
+              localStorage.setItem('mrherbal_store_settings', JSON.stringify(updated));
+            } catch (err) {
+              console.error('Storage error:', err);
+            }
+            showToast('Storefront settings update ho gayin!', false);
+          }}
+          onResetFactoryProducts={() => {
+            setProducts(CATALOG_PRODUCTS);
+            try {
+              localStorage.removeItem('mrherbal_custom_catalog');
+            } catch (err) {
+              console.error('Storage error:', err);
+            }
+            showToast('Catalog factory defaults par reset ho gaya.', false);
+          }}
+          onGoToStorefront={() => navigateToSectionPage('home')}
+        />
+        {toastMsg && (
+          <div className="fixed bottom-5 right-5 z-40 bg-[#064E2B] text-white px-4 py-3 rounded-xl shadow-xl border border-[#E5C143]/40 flex items-center gap-3 text-xs sm:text-sm">
+            <CheckCircle2 className="w-4 h-4 text-[#E5C143] shrink-0" />
+            <span className="font-medium">{toastMsg.text}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#16241B]">
@@ -1043,41 +1113,6 @@ export default function App() {
             highlightedTargetId={highlightedTargetId}
             onBrowseRemedies={() => navigateToSectionPage('bestsellers')}
             onOpenContact={() => navigateToSectionPage('contact')}
-          />
-        )}
-
-        {activePage === 'backend' && (
-          <BackendSection
-            products={products}
-            storeSettings={storeSettings}
-            onUpdateProducts={(updated) => {
-              setProducts(updated);
-              try {
-                localStorage.setItem('mrherbal_custom_catalog', JSON.stringify(updated));
-              } catch (err) {
-                console.error('Storage error:', err);
-              }
-              showToast('Products aur prices mein tabdali update ho gayi!');
-            }}
-            onUpdateStoreSettings={(updated) => {
-              setStoreSettings(updated);
-              try {
-                localStorage.setItem('mrherbal_store_settings', JSON.stringify(updated));
-              } catch (err) {
-                console.error('Storage error:', err);
-              }
-              showToast('Storefront settings update ho gayin!');
-            }}
-            onResetFactoryProducts={() => {
-              setProducts(CATALOG_PRODUCTS);
-              try {
-                localStorage.removeItem('mrherbal_custom_catalog');
-              } catch (err) {
-                console.error('Storage error:', err);
-              }
-              showToast('Catalog factory defaults par reset ho gaya.');
-            }}
-            onGoToStorefront={() => navigateToSectionPage('home')}
           />
         )}
       </main>
