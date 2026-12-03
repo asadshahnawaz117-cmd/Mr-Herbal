@@ -163,7 +163,7 @@ export function CartDrawer({
       setStep('confirmed');
       onClearCart();
 
-      void sendOrderEmailToOwner(payload).then((res) => {
+      void sendOrderEmailToOwner(payload, pngUrl).then((res) => {
         setEmailStatus(res.status);
       });
     } finally {
@@ -324,10 +324,10 @@ export function CartDrawer({
                   {emailStatus === 'needs_activation' && (
                     <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-left text-xs text-amber-950 space-y-1">
                       <p className="font-bold text-amber-900">
-                        1-Time Email Activation Required
+                        Gmail Inbox / Spam Check Karein (1-Time Activation)
                       </p>
                       <p className="leading-relaxed">
-                        <span className="font-semibold">{OWNER_NOTIFICATION_EMAIL}</span> par FormSubmit ki verification email gayi hai. Ek martaba us par &ldquo;Activate Form&rdquo; click kar dein taa-ke har naya order foran Gmail inbox mein aaye.
+                        <span className="font-semibold">{OWNER_NOTIFICATION_EMAIL}</span> par FormSubmit ki verification email bheji gayi hai (Spam/Promotions bhi check karein). Ek dafa &ldquo;Activate Form&rdquo; dabane ke baad har naya order foran Gmail mein aayega!
                       </p>
                     </div>
                   )}
@@ -1152,7 +1152,7 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
         totalAmount: total,
       });
 
-      void sendOrderEmailToOwner({
+      const waPayload: OrderEmailPayload = {
         orderId,
         customerName: waName.trim() || 'WhatsApp Customer',
         phone: waPhone.trim() || 'Via WhatsApp Desk',
@@ -1169,7 +1169,9 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
           quantity: i.quantity,
           price: i.price,
         })),
-      });
+      };
+      const waReceiptPng = generateOrderReceiptPng(waPayload);
+      void sendOrderEmailToOwner(waPayload, waReceiptPng);
 
       setSent(true);
     } finally {

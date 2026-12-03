@@ -317,11 +317,13 @@ export function buildOwnerGmailMailtoUrl(payload: OrderEmailPayload): string {
 }
 
 /**
- * Sends a real transactional order notification email to the owner's email
- * (asadshahnawaz117@gmail.com) via FormSubmit AJAX endpoint.
+ * Sends an order notification email to the owner's email (asadshahnawaz117@gmail.com).
+ * Tries /api/send-order-email first (instant <1s Gmail SMTP / Resend + server relay),
+ * then falls back cleanly to direct FormSubmit AJAX if needed.
  */
 export async function sendOrderEmailToOwner(
-  payload: OrderEmailPayload
+  payload: OrderEmailPayload,
+  receiptPngDataUrl?: string
 ): Promise<EmailDispatchResult> {
   const itemizedLines =
     payload.items && payload.items.length > 0
@@ -335,13 +337,61 @@ export async function sendOrderEmailToOwner(
           .join(' | ')
       : payload.itemsSummary;
 
+  try {
+    const apiRes = await fetch('/api/send-order-email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        type: 'new_order',
+        ...payload,
+        receiptPngDataUrl,
+      }),
+    });
+
+    if (apiRes.ok) {
+      const apiJson = (await apiRes.json().catch(() => ({}))) as {
+        status?: EmailDispatchResult['status'];
+        providerMessage?: string;
+      };
+      if (apiJson.status === 'sent' || apiJson.status === 'needs_activation') {
+        return {
+          status: apiJson.status,
+          providerMessage: apiJson.providerMessage,
+        };
+      }
+    }
+  } catch {
+    // fallback directly below if /api route is unavailable
+  }
+
+  const plainMessage = [
+    `Order ID: #${payload.orderId}`,
+    `Customer: ${payload.customerName}`,
+    `Phone / WhatsApp: ${payload.phone}`,
+    `Email: ${payload.customerEmail || 'Not provided'}`,
+    `City: ${payload.city}`,
+    `Address: ${payload.address}`,
+    `Items: ${itemizedLines}`,
+    `Total Payable (COD): Rs. ${payload.totalAmount.toLocaleString()}`,
+    `Time: ${new Date(payload.createdAtIso).toLocaleString()}`,
+  ].join('\n');
+
+  const validCustomerEmail =
+    payload.customerEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.customerEmail)
+      ? payload.customerEmail
+      : undefined;
+
   const body = {
+    name: payload.customerName,
+    email: validCustomerEmail || OWNER_NOTIFICATION_EMAIL,
+    message: plainMessage,
     _subject: `New Karar Matab Order #${payload.orderId} - Rs. ${payload.totalAmount.toLocaleString()} (${payload.customerName})`,
     _template: 'table',
     _captcha: 'false',
-    ...(payload.customerEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.customerEmail)
-      ? { _replyto: payload.customerEmail }
-      : {}),
+    ...(validCustomerEmail ? { _replyto: validCustomerEmail } : {}),
     'Order ID': `#${payload.orderId}`,
     'Customer Name': payload.customerName,
     'Customer Phone / WhatsApp': payload.phone,
@@ -411,6 +461,42 @@ export async function sendOrderAcceptedEmailToCustomer(order: {
     'Aap ka order accept kar liya gaya hai! Qarare arq aur majoon tayyar ho rahe hain. Agar koi mazeed cheez ya hakeem ki guidance ki zaroorat ho toh batayega.';
 
   try {
+    const apiRes = await fetch('/api/send-order-email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        type: 'order_accepted',
+        orderId: order.orderId,
+        customerName: order.customerName,
+        customerEmail: order.customerEmail,
+        itemsSummary: order.itemsSummary,
+        itemsCount: 1,
+        subtotal: order.totalAmount,
+        deliveryFee: 0,
+        totalAmount: order.totalAmount,
+      }),
+    });
+
+    if (apiRes.ok) {
+      const apiJson = (await apiRes.json().catch(() => ({}))) as {
+        status?: EmailDispatchResult['status'];
+        providerMessage?: string;
+      };
+      if (apiJson.status === 'sent' || apiJson.status === 'needs_activation') {
+        return {
+          status: apiJson.status,
+          providerMessage: apiJson.providerMessage,
+        };
+      }
+    }
+  } catch {
+    // fallback below
+  }
+
+  try {
     const response = await fetch(
       `https://formsubmit.co/ajax/${encodeURIComponent(order.customerEmail)}`,
       {
@@ -420,6 +506,9 @@ export async function sendOrderAcceptedEmailToCustomer(order: {
           Accept: 'application/json',
         },
         body: JSON.stringify({
+          name: 'Karar Matab — Pure Hikmat',
+          email: OWNER_NOTIFICATION_EMAIL,
+          message: acceptanceMessage,
           _subject: `Karar Matab Order #${order.orderId} Accepted!`,
           _template: 'table',
           _captcha: 'false',
