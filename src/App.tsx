@@ -165,7 +165,7 @@ export default function App() {
         path.includes('backend') ||
         path.includes('admin')
       ) {
-        setAdminBoxOpen(true);
+        setActivePage('backend');
       }
     };
     checkPathOrHash();

@@ -390,21 +390,25 @@ export function CartDrawer({
             </div>
 
             {step === 'cart' ? (
-              <div className="grid grid-cols-1 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setStep('checkout')}
-                  className="w-full py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white font-semibold text-sm transition-colors cursor-pointer"
-                >
-                  Proceed to Cash on Delivery
-                </button>
+              <div className="grid grid-cols-1 gap-2.5">
+                <div className="p-3 rounded-xl bg-[#FAF4DF] border border-[#E5CE8B] text-xs text-stone-800 space-y-1">
+                  <p className="font-bold text-[#064E2B]">Aap order kis zariye karna chahte hain?</p>
+                  <p className="text-stone-600">Aap direct WhatsApp par order bhej sakte hain ya Email / Cash on Delivery checkout chun sakte hain.</p>
+                </div>
                 <button
                   type="button"
                   onClick={onOpenWhatsApp}
-                  className="w-full py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full py-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
                 >
-                  <MessageCircle className="w-4 h-4" />
-                  Order This Cart on WhatsApp
+                  <MessageCircle className="w-5 h-5" />
+                  <span>Order via WhatsApp Desk</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStep('checkout')}
+                  className="w-full py-3 rounded-xl bg-[#064E2B] hover:bg-[#054424] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
+                >
+                  <span>Email &amp; Cash on Delivery (COD)</span>
                 </button>
               </div>
             ) : (
