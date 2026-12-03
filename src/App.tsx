@@ -170,7 +170,11 @@ export default function App() {
     };
     checkPathOrHash();
     window.addEventListener('hashchange', checkPathOrHash);
-    return () => window.removeEventListener('hashchange', checkPathOrHash);
+    window.addEventListener('popstate', checkPathOrHash);
+    return () => {
+      window.removeEventListener('hashchange', checkPathOrHash);
+      window.removeEventListener('popstate', checkPathOrHash);
+    };
   }, []);
 
   useEffect(() => {
