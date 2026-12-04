@@ -107,8 +107,9 @@ export async function handleVoiceTranscribe(req: ApiReq, res: ApiRes): Promise<v
           },
           {
             text:
-              `Transcribe the spoken speech verbatim in its original language (Urdu, Roman Urdu, English, Punjabi, Hindi, or Arabic; hint: ${langHint}). ` +
-              'Return only the exact spoken words as plain text with no labels or commentary. If silent or unclear, return empty string.',
+              `Transcribe the spoken speech verbatim in English, Urdu, or Roman Urdu (hint: ${langHint}). ` +
+              'This is a voice command or search query for Karar Matab (an Unani herbal & medicine store). Common spoken words include "oil", "all oils", "dava", "dawa", "dawai", "medicines", "home page", "majoon", "roghan", "bawaseer", "shilajit", "ispaghol", "kalonji", "pain", or Urdu equivalents (تیل, دوا, ہوم پیج, معجون, روغن). ' +
+              'Return ONLY the exact spoken words as plain text with no labels, quotes, or commentary. If silent or unclear, return empty string.',
           },
         ],
       },

@@ -856,7 +856,7 @@ export const SITE_PAGES: {
     id: 'page-home',
     title: 'Home Page',
     subtitle: 'Full Karar Matab Storefront',
-    keywords: 'home main page top storefront hero banner karar matab',
+    keywords: 'home home page homepage main page top storefront hero banner karar matab ہوم پیج ہوم صفحہ اول',
     image: '/assets/extracted/logo_mark_transparent.png',
     pageAction: { type: 'view', pageId: 'home' },
   },
@@ -1034,11 +1034,80 @@ function matchesAllTokens(haystack: string, tokens: string[], singleLetterWordMa
   });
 }
 
+const URDU_AND_ALIAS_TOKEN_MAP: Record<string, string> = {
+  oils: 'oil',
+  tel: 'oil',
+  tail: 'oil',
+  تیل: 'oil',
+  آئل: 'oil',
+  روغن: 'roghan',
+  روغنی: 'roghan',
+  ہوم: 'home',
+  صفحہ: 'page',
+  بواسیر: 'bawaseer',
+  معدہ: 'stomach',
+  معدے: 'stomach',
+  پیٹ: 'gut',
+  قبض: 'qabz',
+  گیس: 'gas',
+  جگر: 'liver',
+  جوڑ: 'joint',
+  جوڑوں: 'joint',
+  گھٹنے: 'pain',
+  گھٹنوں: 'pain',
+  کمر: 'pain',
+  درد: 'pain',
+  طاقت: 'taqat',
+  کمزوری: 'weakness',
+  مردانہ: 'vitality',
+  معجون: 'majoon',
+  خمیرہ: 'khamira',
+  شہد: 'honey',
+  شلاجیت: 'shilajit',
+  سلاجیت: 'shilajit',
+  کلونجی: 'kalonji',
+  اسپغول: 'ispaghol',
+  ہلدی: 'haldi',
+  مورنگا: 'moringa',
+  اسگندھ: 'asgand',
+  اسگند: 'asgand',
+  زعفران: 'saffron',
+  کھانسی: 'immunity',
+  نزلہ: 'immunity',
+  زکام: 'immunity',
+  نیند: 'sleep',
+  چنبیلی: 'oil',
+  بادام: 'badam',
+  بنفشہ: 'banafsha',
+  بلاگ: 'blog',
+  رابطہ: 'contact',
+  حکیم: 'hakeem',
+  مشورہ: 'consult',
+  ٹریک: 'track',
+  آرڈر: 'track',
+  بنڈل: 'bundle',
+  ٹوکری: 'basket',
+  ڈیل: 'deal',
+  کیٹیگری: 'category',
+  بوٹی: 'herb',
+  بوٹیاں: 'herb',
+};
+
+function expandSearchQuery(raw: string): string {
+  const cleaned = raw.trim().toLowerCase();
+  if (!cleaned) return '';
+  return cleaned
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((tok) => URDU_AND_ALIAS_TOKEN_MAP[tok] || tok)
+    .join(' ');
+}
+
 export function searchSiteItems(
   query: string,
   productPool: ProductItem[] = CATALOG_PRODUCTS
 ): SearchResultEntry[] {
-  const clean = query.trim().toLowerCase();
+  const clean = expandSearchQuery(query);
   if (!clean) return [];
   const tokens = clean.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return [];
@@ -1107,8 +1176,8 @@ export function searchSiteItems(
         : product.category === 'Immunity & Stamina'
         ? 'immunity khansi nazla zukam bukhar fever cough cold shahad honey'
         : product.category === 'Pure Raw Herbs'
-        ? 'jari booti bootiyan raw herbs amla neem moringa kalonji haldi'
-        : 'oil tail tel roghan roghani massage hair';
+        ? 'jari booti bootiyan raw herbs herb amla neem moringa kalonji haldi'
+        : 'oil tail tel roghan roghani massage hair skin sleep neend sir dard headache';
 
     const nameAndIngredients = `${product.name} ${product.badgeLabel || ''} ${product.ingredients.join(' ')}`;
     const fullHaystack = [

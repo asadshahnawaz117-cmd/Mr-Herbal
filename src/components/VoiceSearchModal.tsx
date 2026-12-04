@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, FormEvent } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
@@ -6,7 +6,6 @@ import {
   Square,
   ArrowRight,
   RotateCcw,
-  Send,
   Clock,
   Stethoscope,
   Volume2,
@@ -97,12 +96,10 @@ export function VoiceSearchModal({
   const [micLevel, setMicLevel] = useState(0);
   const [assistantSpeaking, setAssistantSpeaking] = useState(false);
   const [liveTranscript, setLiveTranscript] = useState('');
-  const [typedInput, setTypedInput] = useState('');
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [pendingExtraction, setPendingExtraction] = useState<ConversationalTurnResult | null>(null);
   const [dispensaryCard, setDispensaryCard] = useState<DispensaryRecommendation | null>(null);
   const [copiedMedicine, setCopiedMedicine] = useState(false);
-  const [countdownSec, setCountdownSec] = useState<number>(4);
 
   const recognitionRef = useRef<any>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -113,7 +110,7 @@ export function VoiceSearchModal({
   const pauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const speechStartWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const geminiTranscribeUnavailableRef = useRef(false);
   const forceRecorderModeRef = useRef(false);
   const mountedSessionRef = useRef(0);
   const latestTranscriptRef = useRef('');
@@ -147,10 +144,6 @@ export function VoiceSearchModal({
     if (autoSearchTimerRef.current) {
       clearTimeout(autoSearchTimerRef.current);
       autoSearchTimerRef.current = null;
-    }
-    if (countdownIntervalRef.current) {
-      clearInterval(countdownIntervalRef.current);
-      countdownIntervalRef.current = null;
     }
   };
 
@@ -307,24 +300,15 @@ export function VoiceSearchModal({
       return;
     }
 
-    // 4. Verified Store Remedy / Direct Product / Page -> 4s countdown
+    // 4. Verified Store Remedy / Direct Product / Page -> open immediately (~650ms flash)
     setDispensaryCard(null);
     setPendingExtraction(turn);
-    const elapsed = Date.now() - spokenEndedAt;
-    const remainingMs = Math.max(2500, 4000 - elapsed);
-    setCountdownSec(Math.max(1, Math.ceil(remainingMs / 1000)));
-
-    const targetEnd = Date.now() + remainingMs;
-    countdownIntervalRef.current = setInterval(() => {
-      if (sessionId !== mountedSessionRef.current) return;
-      const left = Math.max(0, Math.ceil((targetEnd - Date.now()) / 1000));
-      setCountdownSec(left);
-    }, 250);
+    const delayMs = Math.max(450, 700 - (Date.now() - spokenEndedAt));
 
     autoSearchTimerRef.current = setTimeout(() => {
       if (sessionId !== mountedSessionRef.current) return;
       applyExtractedResult(turn, true);
-    }, remainingMs);
+    }, delayMs);
 
     setAssistantSpeaking(true);
     speakPhrase(
@@ -338,15 +322,24 @@ export function VoiceSearchModal({
     );
   };
 
-  // Universal Computer + Mobile Audio Recorder Engine (used when SpeechRecognition fails on desktop or isn't supported)
-  const startMediaRecorderCapture = async (recogLang: string, sessionId: number) => {
+  // Universal Computer + Mobile Audio Recorder Engine (bilingual English + Urdu via Gemini transcription)
+  const startMediaRecorderCapture = async (
+    recogLang: string,
+    sessionId: number,
+    allowSpeechFallback = true
+  ) => {
     if (sessionId !== mountedSessionRef.current) return;
 
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      if (allowSpeechFallback) {
+        geminiTranscribeUnavailableRef.current = true;
+        startWebSpeechRecognition(recogLang, sessionId);
+        return;
+      }
       setMicActive(false);
       setRecordingAudioMode(false);
       setStatusNotice(
-        'Is browser mein mic capture available nahi — neeche likh kar search ya baat karein.'
+        'Is browser mein mic support nahi mila — Chrome ya Safari par kholein.'
       );
       return;
     }
@@ -415,12 +408,22 @@ export function VoiceSearchModal({
 
           if (sessionId !== mountedSessionRef.current) return;
 
-          if (resp.ok && data.ok && data.transcript?.trim()) {
-            handleUserUtterance(data.transcript.trim(), sessionId, Date.now());
+          if (resp.ok && data.ok) {
+            const spoken = data.transcript?.trim() || '';
+            if (spoken) {
+              handleUserUtterance(spoken, sessionId, Date.now());
+            } else {
+              setStatusNotice('Awaaz saaf nahi aai — Mic dabaa kar English ya Urdu mein dobara bolein.');
+            }
           } else if (data.configured === false) {
-            setStatusNotice(
-              'Computer mic se awaaz record hui, lekin is browser mein speech engine blocked hai. Chrome/Edge mein mic Allow karein ya neeche likh kar search karein.'
-            );
+            geminiTranscribeUnavailableRef.current = true;
+            if (allowSpeechFallback) {
+              startWebSpeechRecognition(recogLang, sessionId);
+            } else {
+              setStatusNotice('Mic dabaa kar English ya Urdu mein dobara bolein.');
+            }
+          } else if (allowSpeechFallback) {
+            startWebSpeechRecognition(recogLang, sessionId);
           } else {
             setStatusNotice(
               data.error || ASSISTANT_LANG_CONFIGS[selectedLangRef.current].noSpeechRetryText
@@ -428,7 +431,11 @@ export function VoiceSearchModal({
           }
         } catch {
           if (sessionId === mountedSessionRef.current) {
-            setStatusNotice(ASSISTANT_LANG_CONFIGS[selectedLangRef.current].noSpeechRetryText);
+            if (allowSpeechFallback) {
+              startWebSpeechRecognition(recogLang, sessionId);
+            } else {
+              setStatusNotice(ASSISTANT_LANG_CONFIGS[selectedLangRef.current].noSpeechRetryText);
+            }
           }
         } finally {
           if (sessionId === mountedSessionRef.current) {
@@ -437,12 +444,15 @@ export function VoiceSearchModal({
         }
       };
 
-      // Live RMS audio level & automatic 1.8s silence stop
+      // Live RMS audio level & crisp 1.2s silence auto-stop
       try {
         const AudioCtx =
           window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (AudioCtx) {
           const ctx = new AudioCtx();
+          if (ctx.state === 'suspended') {
+            void ctx.resume().catch(() => {});
+          }
           audioContextRef.current = ctx;
           const source = ctx.createMediaStreamSource(stream);
           const analyser = ctx.createAnalyser();
@@ -463,16 +473,20 @@ export function VoiceSearchModal({
               sumSquares += norm * norm;
             }
             const rms = Math.sqrt(sumSquares / dataArr.length);
-            setMicLevel(Math.min(1, rms * 6));
+            setMicLevel(Math.min(1, rms * 7));
 
-            if (rms > 0.025) {
+            if (rms > 0.014) {
               heardVoice = true;
               lastVoiceAt = Date.now();
-            } else if (heardVoice && Date.now() - lastVoiceAt > 1800) {
+            } else if (
+              heardVoice &&
+              Date.now() - startedAt > 650 &&
+              Date.now() - lastVoiceAt > 1200
+            ) {
               if (recorder.state === 'recording') {
                 recorder.stop();
               }
-            } else if (!heardVoice && Date.now() - startedAt > 7500) {
+            } else if (!heardVoice && Date.now() - startedAt > 8000) {
               if (recorder.state === 'recording') {
                 recorder.stop();
               }
@@ -493,55 +507,36 @@ export function VoiceSearchModal({
         if (recorder.state === 'recording') {
           recorder.stop();
         }
-      }, 12000);
+      }, 10000);
     } catch (err: any) {
       setMicActive(false);
       setRecordingAudioMode(false);
       const errName = String(err?.name || '');
       if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
         setStatusNotice(
-          'Browser mein Mic ki ijazat (Allow Microphone) band hai. Address bar mein lock icon par click karke Mic Allow karein ya neeche likh kar baat karein.'
+          'Browser mein Mic permission Allow karein (address bar mein mic icon dabayein), phir upar Mic button par click karein.'
         );
       } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
         setStatusNotice(
-          'Computer ya device par koi microphone connected nahi mila — neeche likh kar search karein.'
+          'Computer ya phone par koi microphone connected nahi mila — Mic check karke button dabayein.'
         );
+      } else if (allowSpeechFallback) {
+        startWebSpeechRecognition(recogLang, sessionId);
       } else {
         setStatusNotice(ASSISTANT_LANG_CONFIGS[selectedLangRef.current].noSpeechRetryText);
       }
     }
   };
 
-  const startListening = (recogLang: string, sessionId: number) => {
+  const startWebSpeechRecognition = (recogLang: string, sessionId: number) => {
     if (sessionId !== mountedSessionRef.current) return;
-
-    if (pauseTimerRef.current) {
-      clearTimeout(pauseTimerRef.current);
-      pauseTimerRef.current = null;
-    }
-    if (speechStartWatchdogRef.current) {
-      clearTimeout(speechStartWatchdogRef.current);
-      speechStartWatchdogRef.current = null;
-    }
-    try {
-      if (recognitionRef.current) {
-        recognitionRef.current.onresult = null;
-        recognitionRef.current.onerror = null;
-        recognitionRef.current.onend = null;
-        recognitionRef.current.stop();
-        recognitionRef.current = null;
-      }
-    } catch {
-      // ignore
-    }
-    stopAudioRecorderHardware();
 
     const SpeechRecognitionAPI =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
-    // Firefox / Safari desktop without SpeechRecognition, or after desktop 'network' error -> Direct MediaRecorder engine
-    if (!SpeechRecognitionAPI || forceRecorderModeRef.current) {
-      void startMediaRecorderCapture(recogLang, sessionId);
+    if (!SpeechRecognitionAPI) {
+      setMicActive(false);
+      setStatusNotice('Mic dabaa kar English ya Urdu mein bolein.');
       return;
     }
 
@@ -567,7 +562,11 @@ export function VoiceSearchModal({
           } catch {
             // ignore
           }
-          void startMediaRecorderCapture(recogLang, sessionId);
+          if (!geminiTranscribeUnavailableRef.current) {
+            void startMediaRecorderCapture(recogLang, sessionId, false);
+          } else {
+            setStatusNotice('Mic button dabaa kar dobara bolein.');
+          }
         }
       }, 1800);
 
@@ -600,7 +599,7 @@ export function VoiceSearchModal({
         setLiveTranscript(trimmed);
 
         if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
-        const settleDelay = hasFinal ? 850 : 1450;
+        const settleDelay = hasFinal ? 600 : 1100;
         const spokenAt = lastSpokenAtRef.current;
         pauseTimerRef.current = setTimeout(() => {
           handleUserUtterance(latestTranscriptRef.current, sessionId, spokenAt);
@@ -627,25 +626,26 @@ export function VoiceSearchModal({
         const code = String(evt?.error || '');
         if (code === 'language-not-supported' && recogLang !== 'en-US') {
           recognition.onend = null;
-          startListening('en-US', sessionId);
+          startWebSpeechRecognition('en-US', sessionId);
           return;
         }
         if (
-          code === 'network' ||
-          code === 'service-not-allowed' ||
-          code === 'audio-capture' ||
-          code === 'aborted'
+          (code === 'network' ||
+            code === 'service-not-allowed' ||
+            code === 'audio-capture' ||
+            code === 'aborted' ||
+            code === 'not-allowed') &&
+          !geminiTranscribeUnavailableRef.current
         ) {
-          // Common on desktop Chrome inside iframes / corporate networks -> switch to MediaRecorder capture
           forceRecorderModeRef.current = true;
           recognition.onend = null;
-          void startMediaRecorderCapture(recogLang, sessionId);
+          void startMediaRecorderCapture(recogLang, sessionId, false);
           return;
         }
 
         if (code === 'not-allowed') {
           setStatusNotice(
-            'Mic ki ijazat (Allow Microphone) on karein — browser address bar mein mic icon check karein ya neeche likh kar baat karein.'
+            'Browser mein Mic permission Allow karein (address bar mein mic icon dabayein), phir upar Mic button par click karein.'
           );
         } else {
           setStatusNotice(ASSISTANT_LANG_CONFIGS[selectedLangRef.current].noSpeechRetryText);
@@ -672,8 +672,50 @@ export function VoiceSearchModal({
       recognition.start();
     } catch {
       forceRecorderModeRef.current = true;
-      void startMediaRecorderCapture(recogLang, sessionId);
+      if (!geminiTranscribeUnavailableRef.current) {
+        void startMediaRecorderCapture(recogLang, sessionId, false);
+      } else {
+        setStatusNotice('Mic button dabaa kar dobara bolein.');
+      }
     }
+  };
+
+  const startListening = (recogLang: string, sessionId: number) => {
+    if (sessionId !== mountedSessionRef.current) return;
+
+    if (pauseTimerRef.current) {
+      clearTimeout(pauseTimerRef.current);
+      pauseTimerRef.current = null;
+    }
+    if (speechStartWatchdogRef.current) {
+      clearTimeout(speechStartWatchdogRef.current);
+      speechStartWatchdogRef.current = null;
+    }
+    try {
+      if (recognitionRef.current) {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+        recognitionRef.current = null;
+      }
+    } catch {
+      // ignore
+    }
+    stopAudioRecorderHardware();
+
+    // Primary: universal MediaRecorder + Gemini transcription handles English AND Urdu cleanly on Computer & Mobile
+    const canUseMediaRecorder =
+      typeof navigator !== 'undefined' &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      typeof MediaRecorder !== 'undefined';
+
+    if (canUseMediaRecorder && !geminiTranscribeUnavailableRef.current) {
+      void startMediaRecorderCapture(recogLang, sessionId, true);
+      return;
+    }
+
+    startWebSpeechRecognition(recogLang, sessionId);
   };
 
   useEffect(() => {
@@ -697,9 +739,7 @@ export function VoiceSearchModal({
     setPendingExtraction(null);
     setDispensaryCard(null);
     setCopiedMedicine(false);
-    setCountdownSec(4);
     setLiveTranscript('');
-    setTypedInput('');
     setStatusNotice(null);
     setTranscribingAudio(false);
 
@@ -707,12 +747,11 @@ export function VoiceSearchModal({
       {
         id: 'init-greet',
         sender: 'assistant',
-        text: 'Bolen! Jis dawai, oil, jari booti, page ya maslay ka bolein ge wo foran samne nikaal doon ga.',
+        text: 'Bolen (English ya Urdu mein)! Maslan "Oil", "Dava", "Home Page", ya kisi bhi dawai/bimari ka naam — foran samne aa jaye ga.',
       },
     ]);
 
-    // Start listening immediately when Mic opens — zero waiting on language questions
-    startListening('ur-PK', sessionId);
+    startListening('en-PK', sessionId);
 
     return () => {
       mountedSessionRef.current += 1;
@@ -725,14 +764,6 @@ export function VoiceSearchModal({
 
   const langCfg = ASSISTANT_LANG_CONFIGS[selectedLang];
 
-  const handleTypedSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const clean = typedInput.trim();
-    if (!clean) return;
-    setTypedInput('');
-    handleUserUtterance(clean, mountedSessionRef.current, Date.now());
-  };
-
   const handleKeepTalkingWithDoctor = () => {
     clearCountdownTimers();
     stopSpeaking();
@@ -741,7 +772,7 @@ export function VoiceSearchModal({
     setConsultState({ symptomKey: null, followUpCount: 0, notes: [] });
     consultStateRef.current = { symptomKey: null, followUpCount: 0, notes: [] };
     setAssistantSpeaking(false);
-    startListening('ur-PK', mountedSessionRef.current);
+    startListening('en-PK', mountedSessionRef.current);
   };
 
   const handleCopyMedicineName = async (text: string) => {
@@ -764,7 +795,7 @@ export function VoiceSearchModal({
     clearCountdownTimers();
     setPendingExtraction(null);
     setStatusNotice(null);
-    startListening('ur-PK', mountedSessionRef.current);
+    startListening('en-PK', mountedSessionRef.current);
   };
 
   return (
@@ -794,10 +825,10 @@ export function VoiceSearchModal({
                 </div>
                 <div>
                   <div className="text-xs font-extrabold text-[#F5CE3A] uppercase tracking-wider">
-                    Karar Matab Hakeem &amp; Triage
+                    Karar Matab Voice Search
                   </div>
                   <div className="text-[11px] text-emerald-200/80">
-                    Bolen — Dawai, Oil, Herb ya Bimari Foran Search Karein
+                    English ya Urdu mein bolen — foran samne aa jaye ga
                   </div>
                 </div>
               </div>
@@ -848,14 +879,14 @@ export function VoiceSearchModal({
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-bold text-[#F5CE3A]">
                   {transcribingAudio
-                    ? 'Awaaz samajh kar search kar raha hoon...'
+                    ? 'Awaaz samajh kar samne nikaal raha hoon...'
                     : assistantSpeaking
-                    ? 'Doctor bol raha hai — foran bolne ke liye Mic dabayein'
+                    ? 'Bol raha hoon — foran baat karne ke liye Mic dabayein'
                     : recordingAudioMode
-                    ? 'Computer/Mobile Mic sun raha hai — bol kar Mic dabayein'
+                    ? 'Mic sun raha hai (English ya Urdu) — bol kar ruk jayein ya Mic dabayein'
                     : micActive
-                    ? 'Sun raha hoon — aaram se bolen...'
-                    : 'Mic dabaa kar bolen'}
+                    ? 'Sun raha hoon — English ya Urdu mein bolen...'
+                    : 'Mic dabaa kar English ya Urdu mein bolen'}
                 </div>
                 <div className="flex items-center gap-1 h-4 mt-1">
                   {[...Array(8)].map((_, i) => (
@@ -1020,11 +1051,7 @@ export function VoiceSearchModal({
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-center gap-2 px-3 py-1.5 rounded-full bg-[#E5C143]/20 border border-[#E5C143]/50 text-[#F5CE3A] text-xs font-extrabold">
                     <Clock className="w-3.5 h-3.5 animate-spin" />
-                    <span>
-                      {countdownSec > 0
-                        ? `${countdownSec}s baad samne search ho raha hai...`
-                        : 'Samne nikaal raha hoon...'}
-                    </span>
+                    <span>Samne nikaal raha hoon...</span>
                   </div>
 
                   {pendingExtraction.matchedProducts.length > 0 && (
@@ -1088,28 +1115,23 @@ export function VoiceSearchModal({
             </div>
 
             {statusNotice && (
-              <p className="text-[11px] text-amber-200 bg-amber-950/50 rounded-lg px-3 py-1.5 border border-amber-400/30 my-1.5 text-center">
+              <p className="text-[11px] text-amber-200 bg-amber-950/50 rounded-lg px-3 py-2 border border-amber-400/30 my-1.5 text-center">
                 {statusNotice}
               </p>
             )}
 
-            {/* Subtle Voice-or-Type Input */}
-            <form onSubmit={handleTypedSubmit} className="flex items-center gap-2 pt-2.5 border-t border-white/10">
-              <input
-                type="text"
-                value={typedInput}
-                onChange={(e) => setTypedInput(e.target.value)}
-                placeholder={langCfg.typePlaceholder}
-                className="flex-1 h-9 px-3 rounded-xl bg-white/10 border border-white/20 text-xs text-white placeholder:text-white/50 focus:outline-none focus:border-[#E5C143]"
-              />
+            <div className="pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[11px] text-emerald-200/75">
+              <span>Bolen: &ldquo;Oil&rdquo;, &ldquo;Dava&rdquo;, &ldquo;Home Page&rdquo;, ya kisi bhi dawai ka naam</span>
               <button
-                type="submit"
-                aria-label="Send message"
-                className="anim-button-cycle h-9 px-3 rounded-xl border text-xs font-bold cursor-pointer flex items-center justify-center"
+                type="button"
+                onClick={handleMicOrbClick}
+                disabled={transcribingAudio}
+                className="anim-button-cycle px-3 py-1.5 rounded-full border text-[11px] font-bold cursor-pointer shrink-0 inline-flex items-center gap-1 disabled:opacity-60"
               >
-                <Send className="w-3.5 h-3.5" />
+                <Mic className="w-3.5 h-3.5" />
+                <span>{recordingAudioMode ? 'Stop' : 'Speak'}</span>
               </button>
-            </form>
+            </div>
           </motion.div>
         </div>
       )}

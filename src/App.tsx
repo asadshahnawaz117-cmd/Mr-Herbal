@@ -1565,6 +1565,8 @@ export default function App() {
         onSelectProduct={(prod) => setActiveProduct(prod)}
         onNavigatePage={(pageId) => {
           setSearchQuery('');
+          setSelectedCategory('all');
+          setShowAllCatalog(false);
           navigateToSectionPage(pageId);
         }}
         onSearchQuerySelect={(query) => {
@@ -1575,6 +1577,7 @@ export default function App() {
             setSearchQuery('');
             setActivePage('bestsellers');
             setActiveNavId('herbal-remedies');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
           }
           setShowAllCatalog(false);
