@@ -19,10 +19,16 @@ interface ClaimedCredential {
 
 let claimedCredential: ClaimedCredential | null = null;
 
-// Ephemeral in-memory HMAC signing secret if ADMIN_SESSION_SECRET isn't provided
+// Server-side HMAC signing secret (derived from ADMIN_SESSION_SECRET or server ADMIN_PASSWORD across isolates)
+const ENV_ADMIN_PASSWORD = (process.env.ADMIN_PASSWORD || '').trim();
 const SESSION_SIGNING_KEY =
   (process.env.ADMIN_SESSION_SECRET || '').trim() ||
-  crypto.randomBytes(32).toString('hex');
+  (ENV_ADMIN_PASSWORD
+    ? crypto
+        .createHmac('sha256', 'karar-matab-admin-session-v1')
+        .update(ENV_ADMIN_PASSWORD)
+        .digest('hex')
+    : crypto.randomBytes(32).toString('hex'));
 
 const TOKEN_TTL_MS = 15 * 60 * 1000;
 

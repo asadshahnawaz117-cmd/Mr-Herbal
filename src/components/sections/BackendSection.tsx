@@ -141,6 +141,37 @@ async function compressGalleryImageToDataUrl(file: File): Promise<string> {
   });
 }
 
+async function fetchJsonWithRetry<T>(
+  url: string,
+  init?: RequestInit,
+  maxRetries = 2
+): Promise<{ status: number; ok: boolean; data: T | null; isNonJson: boolean }> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      const resp = await fetch(url, init);
+      const rawText = await resp.text();
+      try {
+        const parsed = rawText ? (JSON.parse(rawText) as T) : null;
+        return { status: resp.status, ok: resp.ok, data: parsed, isNonJson: false };
+      } catch {
+        if ((resp.status >= 500 || resp.status === 0) && attempt < maxRetries) {
+          await new Promise((r) => setTimeout(r, 700));
+          continue;
+        }
+        return { status: resp.status, ok: false, data: null, isNonJson: true };
+      }
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, 700));
+        continue;
+      }
+    }
+  }
+  throw lastError || new Error('Network error');
+}
+
 export function BackendSection({
   products,
   storeSettings,
@@ -173,11 +204,10 @@ export function BackendSection({
     }
 
     let cancelled = false;
-    fetch('/api/admin/status')
-      .then((res) => res.json())
-      .then((data: { requiresSetup?: boolean }) => {
-        if (!cancelled) {
-          setRequiresSetup(Boolean(data?.requiresSetup));
+    fetchJsonWithRetry<{ requiresSetup?: boolean }>('/api/admin/status')
+      .then((res) => {
+        if (!cancelled && res.ok && res.data) {
+          setRequiresSetup(Boolean(res.data.requiresSetup));
         }
       })
       .catch(() => {
@@ -209,6 +239,7 @@ export function BackendSection({
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
   const addGalleryInputRef = useRef<HTMLInputElement>(null);
+  const toolbarGalleryInputRef = useRef<HTMLInputElement>(null);
   const rowGalleryInputRef = useRef<HTMLInputElement>(null);
   const editingImageProductIdRef = useRef<string | null>(null);
 
@@ -274,35 +305,41 @@ export function BackendSection({
     setAuthError(null);
     try {
       const endpoint = requiresSetup ? '/api/admin/setup' : '/api/admin/login';
-      const resp = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: cleanPass }),
-      });
-      const data = (await resp.json()) as {
+      const { status, ok, data, isNonJson } = await fetchJsonWithRetry<{
         ok?: boolean;
         token?: string;
         requiresSetup?: boolean;
         error?: string;
-      };
+      }>(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: cleanPass }),
+      });
 
-      if (resp.ok && data.ok && data.token) {
+      if (ok && data?.ok && data.token) {
         setAdminToken(data.token);
         setRequiresSetup(false);
         setPasswordInput('');
         setConfirmPasswordInput('');
         setAuthError(null);
+      } else if (isNonJson) {
+        setAuthError(
+          status === 404
+            ? 'Backend API route is link par update nahi hai — page refresh karein ya app dubara publish karein.'
+            : 'Server abhi restart ho raha hai — 2 second baad dobara Unlock dabayein.'
+        );
+        setShakeCount((c) => c + 1);
       } else {
-        if (data.requiresSetup) {
+        if (data?.requiresSetup) {
           setRequiresSetup(true);
         }
         setAuthError(
-          data.error || 'Ghalat Password! Sirf authorized admin hi backend open kar sakta hai.'
+          data?.error || 'Ghalat Password! Sirf authorized admin hi backend open kar sakta hai.'
         );
         setShakeCount((c) => c + 1);
       }
     } catch {
-      setAuthError('Server se rabta nahi ho saka. Dobara koshish karein.');
+      setAuthError('Server se rabta nahi ho saka. Page refresh karke dobara koshish karein.');
       setShakeCount((c) => c + 1);
     } finally {
       setAuthSubmitting(false);
@@ -357,6 +394,7 @@ export function BackendSection({
     e.target.value = '';
     if (!file) return;
 
+    setShowAddModal(true);
     setImageStatusNote(null);
     setAnalyzingImage(true);
     try {
@@ -396,7 +434,9 @@ export function BackendSection({
         };
 
         if (resp.ok && data.ok && data.result) {
-          const validCat = HEALTH_CATEGORIES.find((c) => c.label === data.result?.category);
+          const validCat = HEALTH_CATEGORIES.find(
+            (c) => c.id === data.result?.category || c.label === data.result?.category
+          );
           setNewProduct((prev) => ({
             ...prev,
             image: dataUrl,
@@ -909,7 +949,23 @@ export function BackendSection({
                 </select>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <input
+                  ref={toolbarGalleryInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleNewProductGalleryChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => toolbarGalleryInputRef.current?.click()}
+                  className="px-3.5 py-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#064E2B] border border-[#064E2B]/30 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <ImagePlus className="w-4 h-4 text-[#064E2B]" />
+                  <span>Gallery se Add</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setShowAddModal(true)}

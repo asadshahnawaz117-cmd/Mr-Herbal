@@ -129,3 +129,7 @@ export async function handleVoiceTranscribe(req: ApiReq, res: ApiRes): Promise<v
     });
   }
 }
+
+export default async function handler(req: ApiReq, res: ApiRes): Promise<void> {
+  await handleVoiceTranscribe(req, res);
+}

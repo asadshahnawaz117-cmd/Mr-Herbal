@@ -20,14 +20,12 @@ import { EASE_PRO, SPRING_BOUNCY } from './MotionPrimitives';
 import { ProductItem, SectionPageId, CATALOG_PRODUCTS } from '../data/catalog';
 import { speakPhrase, stopSpeaking } from '../lib/speech';
 import {
-  ASSISTANT_GREETING_SPEECH,
   ASSISTANT_LANG_CONFIGS,
   AssistantLanguage,
   ConversationalTurnResult,
   detectSpokenLanguage,
   DispensaryRecommendation,
   DoctorConsultState,
-  isHelloGreeting,
   processConversationalTurn,
 } from '../lib/voiceAssistantNlu';
 
@@ -632,7 +630,12 @@ export function VoiceSearchModal({
           startListening('en-US', sessionId);
           return;
         }
-        if (code === 'network' || code === 'service-not-allowed' || code === 'audio-capture') {
+        if (
+          code === 'network' ||
+          code === 'service-not-allowed' ||
+          code === 'audio-capture' ||
+          code === 'aborted'
+        ) {
           // Common on desktop Chrome inside iframes / corporate networks -> switch to MediaRecorder capture
           forceRecorderModeRef.current = true;
           recognition.onend = null;

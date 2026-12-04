@@ -12,23 +12,6 @@ import { KararLeafMark } from './Icons';
 import { EASE_PRO, MagneticButton, ScrollProgressHairline, SPRING_BOUNCY } from './MotionPrimitives';
 import { speakPhrase, stopSpeaking } from '../lib/speech';
 
-function primeMicAccessOnClick() {
-  try {
-    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
-      void navigator.mediaDevices
-        .getUserMedia({ audio: true })
-        .then((stream) => {
-          stream.getTracks().forEach((track) => track.stop());
-        })
-        .catch(() => {
-          // Handled cleanly inside VoiceSearchModal with user-visible instructions
-        });
-    }
-  } catch {
-    // ignore
-  }
-}
-
 interface HeaderProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
@@ -429,7 +412,6 @@ export function Header({
                   type="button"
                   onClick={() => {
                     stopSpeaking();
-                    primeMicAccessOnClick();
                     if (onOpenVoiceSearch) {
                       onOpenVoiceSearch();
                     } else {
@@ -605,7 +587,6 @@ export function Header({
               type="button"
               onClick={() => {
                 stopSpeaking();
-                primeMicAccessOnClick();
                 onOpenVoiceSearch();
               }}
               aria-label="Voice search"

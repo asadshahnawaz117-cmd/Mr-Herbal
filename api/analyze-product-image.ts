@@ -23,13 +23,11 @@ const ALLOWED_IMAGE_MIMES = new Set([
 
 const VALID_CATEGORIES = [
   'Piles & Gut Care',
-  'Energy & Stamina',
-  'Liver & Digestion',
-  'Skin & Hair Care',
-  'Joints & Pain Relief',
-  'Brain & Memory',
-  'Weight Management',
-  'Raw Herbs & Spices',
+  'Joint & Pain Relief',
+  "Men's Vitality",
+  'Immunity & Stamina',
+  'Pure Raw Herbs',
+  'Herbal Oils',
 ];
 
 function sendJson(res: ApiRes, statusCode: number, data: unknown): void {
@@ -177,7 +175,7 @@ export async function handleAnalyzeProductImage(req: ApiReq, res: ApiRes): Promi
 
     const safeCategory = VALID_CATEGORIES.includes(parsed.category || '')
       ? (parsed.category as string)
-      : 'Raw Herbs & Spices';
+      : 'Pure Raw Herbs';
 
     sendJson(res, 200, {
       ok: true,
@@ -197,4 +195,8 @@ export async function handleAnalyzeProductImage(req: ApiReq, res: ApiRes): Promi
       error: 'Could not read the product image right now. Please enter the product name manually.',
     });
   }
+}
+
+export default async function handler(req: ApiReq, res: ApiRes): Promise<void> {
+  await handleAnalyzeProductImage(req, res);
 }
