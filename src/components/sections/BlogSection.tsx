@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, ArrowRight, Leaf } from 'lucide-react';
 import { BLOG_ARTICLES } from '../../data/catalog';
-import { EASE_PRO, RevealBlock } from '../MotionPrimitives';
+import { EASE_PRO, KineticHeading, MagneticButton, RevealBlock, TiltCard } from '../MotionPrimitives';
 
 interface BlogSectionProps {
   highlightedTargetId?: string | null;
@@ -37,34 +37,32 @@ export function BlogSection({
               <BookOpen className="w-4 h-4" />
               <span>Unani Wellness Library</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Karar Matab Hikmat Journal
-            </h1>
+            <KineticHeading
+              text="Karar Matab Hikmat Journal"
+              as="h1"
+              className="text-2xl sm:text-3xl font-extrabold tracking-tight"
+            />
             <p className="text-sm text-emerald-100/90 leading-relaxed">
               Practical guides on Tibb-e-Unani remedies, seasonal botanical habits, Arq distillates, and classical Majoon preparations.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <motion.button
-              type="button"
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.97 }}
+            <MagneticButton
               onClick={onBookConsult}
+              strength={4}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#E5C143] hover:bg-[#D8B135] text-[#112A1B] text-xs font-bold transition-colors cursor-pointer"
             >
               <Leaf className="w-3.5 h-3.5" />
               <span>Free Hakeem Consult</span>
-            </motion.button>
-            <motion.button
-              type="button"
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.97 }}
+            </MagneticButton>
+            <MagneticButton
               onClick={onBrowseRemedies}
+              strength={4}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/25 text-xs font-bold transition-colors cursor-pointer"
             >
               <span>Shop Remedies</span>
               <ArrowRight className="w-3.5 h-3.5" />
-            </motion.button>
+            </MagneticButton>
           </div>
         </RevealBlock>
 
@@ -104,13 +102,16 @@ export function BlogSection({
                 key={article.id}
                 id={`article-${article.id}`}
                 layout
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                whileHover={{ y: -3 }}
-                transition={{ duration: 0.28, delay: idx * 0.04, ease: EASE_PRO }}
-                className="p-5 rounded-2xl border border-stone-200 bg-[#FAF4DF]/45 hover:border-[#064E2B]/40 hover:shadow-md transition-shadow flex flex-col justify-between space-y-4"
+                initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.94 }}
+                transition={{ duration: 0.36, delay: idx * 0.05, ease: EASE_PRO }}
               >
+                <TiltCard
+                  maxTilt={7}
+                  lift={-5}
+                  className="h-full p-5 rounded-2xl border border-stone-200 bg-[#FAF4DF]/45 hover:border-[#064E2B]/40 hover:shadow-lg transition-shadow flex flex-col justify-between space-y-4"
+                >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs text-stone-500">
                     <span className="px-2.5 py-0.5 rounded-full bg-[#DCEEE1] text-[#064E2B] font-bold">
@@ -151,6 +152,7 @@ export function BlogSection({
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
+                </TiltCard>
               </motion.article>
             ))}
           </AnimatePresence>

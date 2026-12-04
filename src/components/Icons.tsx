@@ -1,6 +1,15 @@
+import { motion, useReducedMotion } from 'motion/react';
+
 export function KararLeafMark({ className = 'w-11 h-11', darkBg = false }: { className?: string; darkBg?: boolean }) {
   return (
-    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+    <motion.svg
+      viewBox="0 0 64 64"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+      whileHover={{ rotate: [-2, 4, 0], scale: 1.07 }}
+      transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+    >
       {/* Top center green leaf */}
       <path
         d="M32 6C24 14 23 26 32 35C41 26 40 14 32 6Z"
@@ -30,7 +39,7 @@ export function KararLeafMark({ className = 'w-11 h-11', darkBg = false }: { cla
 
       {/* Base stem curve */}
       <path d="M27 50C30 52 34 52 37 50" stroke={darkBg ? '#E5C143' : '#064E2B'} strokeWidth="2" strokeLinecap="round" />
-    </svg>
+    </motion.svg>
   );
 }
 
@@ -108,19 +117,35 @@ export function HerbalOilIcon({ className = 'w-11 h-11' }: { className?: string 
 }
 
 export function SunburstBadge({ top, value, bottom }: { top: string; value: string; bottom: string }) {
+  const prefersReduced = useReducedMotion();
+
   return (
-    <div className="relative inline-flex items-center justify-center w-24 h-24 sm:w-28 sm:h-28 shrink-0 select-none">
-      <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-md" aria-hidden="true">
+    <motion.div
+      whileHover={prefersReduced ? undefined : { scale: 1.09, rotate: 4 }}
+      transition={{ type: 'spring', stiffness: 360, damping: 18 }}
+      className="relative inline-flex items-center justify-center w-24 h-24 sm:w-28 sm:h-28 shrink-0 select-none cursor-default"
+    >
+      <motion.svg
+        viewBox="0 0 100 100"
+        className="w-full h-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.28)]"
+        aria-hidden="true"
+        animate={prefersReduced ? undefined : { rotate: 360 }}
+        transition={
+          prefersReduced
+            ? undefined
+            : { repeat: Infinity, duration: 24, ease: 'linear' }
+        }
+      >
         <path
           d="M50 3 L58 10 L68 6 L73 15 L84 15 L85 26 L95 30 L91 40 L98 49 L91 58 L95 68 L85 72 L84 83 L73 83 L68 92 L58 88 L50 95 L42 88 L32 92 L27 83 L16 83 L15 72 L5 68 L9 58 L2 49 L9 40 L5 30 L15 26 L16 15 L27 15 L32 6 L42 10 Z"
           fill="#E5C143"
         />
-      </svg>
+      </motion.svg>
       <div className="relative z-10 flex flex-col items-center justify-center text-[#0A2E1A] leading-none text-center">
         <span className="text-xs sm:text-sm font-bold tracking-tight">{top}</span>
         <span className="text-2xl sm:text-3xl font-extrabold tracking-tight my-0.5 tabular-nums">{value}</span>
         <span className="text-xs sm:text-sm font-bold tracking-tight">{bottom}</span>
       </div>
-    </div>
+    </motion.div>
   );
 }

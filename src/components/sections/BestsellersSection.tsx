@@ -1,7 +1,13 @@
+import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Star } from 'lucide-react';
+import { Check, Star } from 'lucide-react';
 import { ProductItem, HealthCategoryId, HEALTH_CATEGORIES } from '../../data/catalog';
-import { EASE_PRO, RevealBlock } from '../MotionPrimitives';
+import {
+  EASE_PRO,
+  KineticHeading,
+  SPRING_BOUNCY,
+  TiltCard,
+} from '../MotionPrimitives';
 
 interface BestsellersSectionProps {
   products: ProductItem[];
@@ -24,6 +30,16 @@ export function BestsellersSection({
   onResetFilters,
   showCategoryFilterBar = false,
 }: BestsellersSectionProps) {
+  const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null);
+
+  const handleAdd = (product: ProductItem) => {
+    onAddToCart(product, 1);
+    setRecentlyAddedId(product.id);
+    setTimeout(() => {
+      setRecentlyAddedId((prev) => (prev === product.id ? null : prev));
+    }, 900);
+  };
+
   return (
     <section
       id="bestsellers-section"
@@ -32,10 +48,12 @@ export function BestsellersSection({
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <RevealBlock className="flex flex-col items-center mb-6 gap-2">
-          <h2 className="text-xl sm:text-2xl font-bold text-center text-[#16241B]">
-            Bestselling Herbal Products &amp; Flash Offers
-          </h2>
+        <div className="flex flex-col items-center mb-6 gap-2">
+          <KineticHeading
+            text="Bestselling Herbal Products & Flash Offers"
+            as="h2"
+            className="text-xl sm:text-2xl font-bold text-center text-[#16241B]"
+          />
 
           {showCategoryFilterBar && (
             <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
@@ -51,7 +69,7 @@ export function BestsellersSection({
                 {selectedCategory === 'all' && (
                   <motion.span
                     layoutId="bestsellers-category-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
                     className="absolute inset-0 rounded-full bg-[#064E2B] z-0"
                   />
                 )}
@@ -73,7 +91,7 @@ export function BestsellersSection({
                     {active && (
                       <motion.span
                         layoutId="bestsellers-category-pill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        transition={{ type: 'spring', stiffness: 420, damping: 30 }}
                         className="absolute inset-0 rounded-full bg-[#064E2B] z-0"
                       />
                     )}
@@ -98,13 +116,13 @@ export function BestsellersSection({
               </button>
             </div>
           )}
-        </RevealBlock>
+        </div>
 
         {products.length === 0 ? (
           <motion.div
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, ease: EASE_PRO }}
+            transition={{ duration: 0.3, ease: EASE_PRO }}
             className="py-12 text-center bg-stone-50 rounded-2xl border border-stone-200"
           >
             <p className="text-sm font-semibold text-stone-700">
@@ -128,83 +146,124 @@ export function BestsellersSection({
                     ? `search-target-prod-${product.id}`
                     : `search-target-filtered-${product.id}`;
                 const isMatched = highlightedTargetId === targetId;
+                const isAdded = recentlyAddedId === product.id;
+
                 return (
                   <motion.div
                     key={product.id}
-                    id={targetId}
                     layout
-                    initial={{ opacity: 0, y: 14 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.96 }}
+                    initial={{ opacity: 0, y: 24, scale: 0.92 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.92 }}
                     viewport={{ once: true, amount: 0.08 }}
-                    whileHover={{ y: -3 }}
                     transition={{
-                      duration: 0.32,
-                      delay: Math.min(index * 0.03, 0.24),
+                      duration: 0.44,
+                      delay: Math.min(index * 0.045, 0.28),
                       ease: EASE_PRO,
                     }}
-                    className={`group bg-white rounded-xl border p-2.5 flex flex-col justify-between transition-shadow scroll-mt-44 ${
-                      isMatched
-                        ? 'border-[#E5C143] ring-4 ring-[#E5C143] shadow-xl scale-[1.03]'
-                        : 'border-stone-200/90 hover:shadow-md'
-                    }`}
                   >
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => onSelectProduct(product)}
-                        className="relative w-full h-28 flex items-center justify-center rounded-lg bg-[#F6F6F6] overflow-hidden mb-2.5 cursor-pointer"
-                      >
-                        {product.discountBadge && (
-                          <span className="absolute top-1.5 left-1.5 z-10 px-2 py-0.5 rounded-full bg-[#E45753] text-white text-[10px] font-bold tracking-tight shadow-xs">
-                            {product.discountBadge}
-                          </span>
-                        )}
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          referrerPolicy="no-referrer"
-                          className="max-h-full max-w-full object-contain transition-transform duration-200 group-hover:scale-106"
-                        />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onSelectProduct(product)}
-                        className="text-left w-full cursor-pointer"
-                      >
-                        <h3 className="text-xs sm:text-[13px] font-bold text-[#16241B] leading-snug line-clamp-2 min-h-[2.3em] hover:text-[#064E2B] transition-colors">
-                          {product.name}
-                        </h3>
-                      </button>
-
-                      <div className="flex items-center gap-0.5 text-amber-400 my-1.5">
-                        {[...Array(5)].map((_, idx) => (
-                          <Star key={idx} className="w-3 h-3 fill-current" />
-                        ))}
-                      </div>
-
-                      <div className="flex flex-wrap items-baseline gap-1.5 mb-2.5">
-                        <span className="text-sm font-extrabold text-[#16241B] tabular-nums">
-                          Rs. {product.price.toLocaleString()}
-                        </span>
-                        {product.originalPrice && (
-                          <span className="text-[11px] text-stone-400 line-through tabular-nums">
-                            PKR {product.originalPrice.toLocaleString()}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.96 }}
-                      transition={{ duration: 0.12 }}
-                      onClick={() => onAddToCart(product, 1)}
-                      className="w-full py-2 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    <TiltCard
+                      id={targetId}
+                      maxTilt={9}
+                      lift={-6}
+                      className={`group h-full bg-white rounded-xl border p-2.5 flex flex-col justify-between transition-shadow scroll-mt-44 ${
+                        isMatched
+                          ? 'border-[#E5C143] ring-4 ring-[#E5C143] shadow-xl scale-[1.03]'
+                          : 'border-stone-200/90 hover:border-[#064E2B]/35 hover:shadow-lg'
+                      }`}
                     >
-                      Add to Cart
-                    </motion.button>
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => onSelectProduct(product)}
+                          className="relative w-full h-28 flex items-center justify-center rounded-lg bg-[#F6F6F6] overflow-hidden mb-2.5 cursor-pointer"
+                        >
+                          {product.discountBadge && (
+                            <motion.span
+                              initial={{ scale: 0.75, rotate: -6 }}
+                              whileInView={{ scale: 1, rotate: 0 }}
+                              viewport={{ once: true }}
+                              transition={SPRING_BOUNCY}
+                              className="absolute top-1.5 left-1.5 z-10 px-2 py-0.5 rounded-full bg-[#E45753] text-white text-[10px] font-bold tracking-tight shadow-xs"
+                            >
+                              {product.discountBadge}
+                            </motion.span>
+                          )}
+                          <img
+                            src={product.image}
+                            alt={product.name}
+                            referrerPolicy="no-referrer"
+                            className="max-h-full max-w-full object-contain transition-transform duration-300 ease-out group-hover:scale-110 group-hover:-rotate-1"
+                          />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => onSelectProduct(product)}
+                          className="text-left w-full cursor-pointer"
+                        >
+                          <h3 className="text-xs sm:text-[13px] font-bold text-[#16241B] leading-snug line-clamp-2 min-h-[2.3em] hover:text-[#064E2B] transition-colors">
+                            {product.name}
+                          </h3>
+                        </button>
+
+                        <div className="flex items-center gap-0.5 text-amber-400 my-1.5">
+                          {[...Array(5)].map((_, idx) => (
+                            <Star key={idx} className="w-3 h-3 fill-current" />
+                          ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-baseline gap-1.5 mb-2.5">
+                          <span className="text-sm font-extrabold text-[#16241B] tabular-nums">
+                            Rs. {product.price.toLocaleString()}
+                          </span>
+                          {product.originalPrice && (
+                            <span className="text-[11px] text-stone-400 line-through tabular-nums">
+                              PKR {product.originalPrice.toLocaleString()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <motion.button
+                        type="button"
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.94 }}
+                        transition={SPRING_BOUNCY}
+                        onClick={() => handleAdd(product)}
+                        className={`anim-sheen-btn w-full py-2 rounded-lg text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                          isAdded
+                            ? 'bg-[#16A34A]'
+                            : 'bg-[#064E2B] hover:bg-[#054424]'
+                        }`}
+                      >
+                        <AnimatePresence mode="wait">
+                          {isAdded ? (
+                            <motion.span
+                              key="added"
+                              initial={{ scale: 0.7, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              exit={{ scale: 0.7, opacity: 0 }}
+                              transition={{ duration: 0.16 }}
+                              className="inline-flex items-center gap-1"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Added!</span>
+                            </motion.span>
+                          ) : (
+                            <motion.span
+                              key="idle"
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.14 }}
+                            >
+                              Add to Cart
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
+                      </motion.button>
+                    </TiltCard>
                   </motion.div>
                 );
               })}

@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { CheckCircle2, X, ArrowLeft } from 'lucide-react';
-import { EASE_PRO } from './components/MotionPrimitives';
+import { EASE_PRO, SPRING_BOUNCY } from './components/MotionPrimitives';
 import {
   CATALOG_PRODUCTS,
   DEFAULT_STORE_SETTINGS,
@@ -43,8 +43,12 @@ import {
   WhatsAppOrderModal,
   UpcomingModal,
 } from './components/Modals';
+import { HangingLampModal } from './components/HangingLampModal';
+import { VoiceSearchModal } from './components/VoiceSearchModal';
+import { FloatingAIAssistant } from './components/FloatingAIAssistant';
 import { HeroSection } from './components/sections/HeroSection';
 import { HealthCategoriesSection } from './components/sections/HealthCategoriesSection';
+import { CategoryDetailPage } from './components/sections/CategoryDetailPage';
 import { TodaysDealsSection } from './components/sections/TodaysDealsSection';
 import { CustomBasketsSection } from './components/sections/CustomBasketsSection';
 import { BulkAndRefillsSection } from './components/sections/BulkAndRefillsSection';
@@ -55,6 +59,7 @@ import { BlogSection } from './components/sections/BlogSection';
 import { ContactSection } from './components/sections/ContactSection';
 import { AboutSection } from './components/sections/AboutSection';
 import { PoliciesSection } from './components/sections/PoliciesSection';
+import { TrackOrderSection } from './components/sections/TrackOrderSection';
 import { BackendSection } from './components/sections/BackendSection';
 import { FooterSection } from './components/sections/FooterSection';
 
@@ -74,6 +79,7 @@ const PAGE_TITLES: Record<SectionPageId, string> = {
   contact: 'Contact Us',
   about: 'About Us',
   policies: 'Our Policies & Terms',
+  track: 'Track Your Order',
   backend: 'Admin Backend Portal',
 };
 
@@ -159,6 +165,33 @@ export default function App() {
   const [adminBoxOpen, setAdminBoxOpen] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
+
+  // Hanging Lamp / Lights Theme State (Lights On / Lights Off)
+  const [isLightsOn, setIsLightsOn] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('karar_theme_lights');
+      return saved !== null ? saved === 'true' : true;
+    } catch {
+      return true;
+    }
+  });
+  const [isLampModalOpen, setIsLampModalOpen] = useState(false);
+  const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('karar_theme_lights', String(isLightsOn));
+    } catch {
+      // ignore
+    }
+    if (isLightsOn) {
+      document.documentElement.classList.remove('dark-mode');
+      document.body.classList.remove('dark-mode');
+    } else {
+      document.documentElement.classList.add('dark-mode');
+      document.body.classList.add('dark-mode');
+    }
+  }, [isLightsOn]);
 
   const showToast = useCallback((text: string, showCart = true) => {
     setToastMsg({ text, showCart });
@@ -407,7 +440,7 @@ export default function App() {
     } else if (pageId === 'hakeem-consult') setActiveNavId('hakeem-consult');
     else if (pageId === 'blog') setActiveNavId('blog');
     else if (pageId === 'contact') setActiveNavId('contact');
-    else if (pageId === 'about' || pageId === 'policies') setActiveNavId('');
+    else if (pageId === 'about' || pageId === 'policies' || pageId === 'track') setActiveNavId('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -433,17 +466,10 @@ export default function App() {
   };
 
   const handleSelectCategory = (catId: Exclude<HealthCategoryId, 'all'>) => {
-    setSelectedCategory((prev) => (prev === catId ? 'all' : catId));
-    if (activePage !== 'home' && activePage !== 'categories' && activePage !== 'bestsellers') {
-      setActivePage('bestsellers');
-      setActiveNavId('herbal-remedies');
-    }
-    if (activePage === 'home') {
-      setTimeout(() => {
-        const el = document.getElementById('bestsellers-section');
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 40);
-    }
+    setSelectedCategory(catId);
+    setActivePage('categories');
+    setActiveNavId('herbal-remedies');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const bundleProducts = useMemo(
@@ -676,10 +702,10 @@ export default function App() {
           <AnimatePresence>
             {toastMsg && (
               <motion.div
-                initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                initial={{ opacity: 0, y: 24, scale: 0.88 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 12, scale: 0.96 }}
-                transition={{ duration: 0.2, ease: EASE_PRO }}
+                exit={{ opacity: 0, y: 16, scale: 0.92 }}
+                transition={SPRING_BOUNCY}
                 className="fixed bottom-5 right-5 z-40 bg-[#064E2B] text-white px-4 py-3 rounded-xl shadow-xl border border-[#E5C143]/40 flex items-center gap-3 text-xs sm:text-sm"
               >
                 <CheckCircle2 className="w-4 h-4 text-[#E5C143] shrink-0" />
@@ -704,6 +730,7 @@ export default function App() {
         cartCount={totalCartCount}
         onOpenCart={() => setCartOpen(true)}
         onOpenWhatsApp={() => setWhatsappOpen(true)}
+        onOpenTrack={() => navigateToSectionPage('track')}
         onResetHome={() => {
           setSelectedCategory('all');
           setSearchQuery('');
@@ -725,6 +752,9 @@ export default function App() {
         signingIn={signingIn}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
+        isLightsOn={isLightsOn}
+        onOpenLampModal={() => setIsLampModalOpen(true)}
+        onOpenVoiceSearch={() => setIsVoiceModalOpen(true)}
       />
 
 
@@ -868,7 +898,26 @@ export default function App() {
               <div className="text-xs sm:text-sm font-semibold text-stone-600">
                 <span>Home</span>
                 <span className="mx-1.5">/</span>
-                <span className="font-bold text-[#064E2B]">{PAGE_TITLES[activePage]}</span>
+                {activePage === 'categories' ? (
+                  <>
+                    <span
+                      onClick={() => {
+                        setSelectedCategory('all');
+                      }}
+                      className="cursor-pointer hover:underline text-stone-700"
+                    >
+                      Categories
+                    </span>
+                    {selectedCategory !== 'all' && (
+                      <>
+                        <span className="mx-1.5">/</span>
+                        <span className="font-bold text-[#064E2B]">{selectedCategory}</span>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <span className="font-bold text-[#064E2B]">{PAGE_TITLES[activePage]}</span>
+                )}
               </div>
             </div>
 
@@ -886,6 +935,7 @@ export default function App() {
                   { id: 'hakeem-consult', label: 'Hakeem Consult' },
                   { id: 'blog', label: 'Hikmat Journal' },
                   { id: 'contact', label: 'Contact' },
+                  { id: 'track', label: 'Track Order' },
                   { id: 'about', label: 'About Us' },
                   { id: 'policies', label: 'Our Policies' },
                 ] as { id: SectionPageId; label: string }[]
@@ -923,10 +973,10 @@ export default function App() {
         <AnimatePresence mode="wait">
           <motion.div
             key={activePage}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.18, ease: EASE_PRO }}
+            initial={{ opacity: 0, y: 14, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.99 }}
+            transition={{ duration: 0.26, ease: EASE_PRO }}
           >
         {activePage === 'home' && (
           <>
@@ -991,24 +1041,25 @@ export default function App() {
         )}
 
         {activePage === 'categories' && (
-          <>
-            <HealthCategoriesSection
-              selectedCategory={selectedCategory}
-              highlightedTargetId={highlightedTargetId}
-              onSelectCategory={handleSelectCategory}
-              isStandalone
-            />
-            <BestsellersSection
-              products={displayedBestsellers}
-              selectedCategory={selectedCategory}
-              highlightedTargetId={highlightedTargetId}
-              onSelectCategory={setSelectedCategory}
-              onSelectProduct={(p) => setActiveProduct(p)}
-              onAddToCart={addProductToCart}
-              onResetFilters={() => setSelectedCategory('all')}
-              showCategoryFilterBar
-            />
-          </>
+          <CategoryDetailPage
+            selectedCategory={selectedCategory}
+            products={products}
+            highlightedTargetId={highlightedTargetId}
+            onSelectCategory={(catId) => {
+              setSelectedCategory(catId);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onSelectProduct={(p) => setActiveProduct(p)}
+            onAddToCart={addProductToCart}
+            onConsultHakeem={(prompt) => {
+              const num = storeSettings.whatsappNumber.replace(/[^0-9]/g, '');
+              const url = `https://wa.me/${num}?text=${encodeURIComponent(
+                prompt ||
+                  `Assalam-o-Alaikum Hakeem Sahab, I want advice regarding ${selectedCategory} remedies.`
+              )}`;
+              window.open(url, '_blank');
+            }}
+          />
         )}
 
         {(activePage === 'todays-deals' ||
@@ -1163,6 +1214,13 @@ export default function App() {
             onOpenContact={() => navigateToSectionPage('contact')}
           />
         )}
+
+        {activePage === 'track' && (
+          <TrackOrderSection
+            onGoHome={() => navigateToSectionPage('home')}
+            onContinueShopping={() => navigateToSectionPage('bestsellers')}
+          />
+        )}
           </motion.div>
         </AnimatePresence>
       </main>
@@ -1179,6 +1237,7 @@ export default function App() {
         onGoHome={() => navigateToSectionPage('home')}
         onOpenAbout={() => navigateToSectionPage('about')}
         onOpenContact={() => navigateToSectionPage('contact')}
+        onOpenTrack={() => navigateToSectionPage('track')}
         onOpenBackend={() => navigateToSectionPage('backend')}
         onOpenPolicies={() => navigateToSectionPage('policies')}
         onOpenFaqs={() =>
@@ -1199,11 +1258,11 @@ export default function App() {
       <AnimatePresence>
         {toastMsg && (
           <motion.div
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            initial={{ opacity: 0, y: 24, scale: 0.88 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.96 }}
-            transition={{ duration: 0.2, ease: EASE_PRO }}
-            className="fixed bottom-5 right-5 z-40 bg-[#064E2B] text-white px-4 py-3 rounded-xl shadow-xl border border-[#E5C143]/40 flex items-center gap-3 text-xs sm:text-sm"
+            exit={{ opacity: 0, y: 16, scale: 0.92 }}
+            transition={SPRING_BOUNCY}
+            className="fixed bottom-5 right-5 z-40 bg-[#064E2B] text-white px-4 py-3 rounded-xl shadow-2xl border border-[#E5C143]/50 flex items-center gap-3 text-xs sm:text-sm"
           >
             <CheckCircle2 className="w-4 h-4 text-[#E5C143] shrink-0" />
             <span className="font-medium">{toastMsg.text}</span>
@@ -1361,6 +1420,27 @@ export default function App() {
       <UpcomingModal
         item={activeUpcoming}
         onClose={() => setActiveUpcoming(null)}
+      />
+
+      <HangingLampModal
+        isOpen={isLampModalOpen}
+        isLightsOn={isLightsOn}
+        onToggleLights={() => setIsLightsOn((prev) => !prev)}
+        onClose={() => setIsLampModalOpen(false)}
+      />
+
+      <VoiceSearchModal
+        isOpen={isVoiceModalOpen}
+        onClose={() => setIsVoiceModalOpen(false)}
+        onSearchQuerySelect={(query) => {
+          setSearchQuery(query);
+          setActivePage('bestsellers');
+          setActiveNavId('herbal-remedies');
+        }}
+      />
+
+      <FloatingAIAssistant
+        onOpenVoiceSearch={() => setIsVoiceModalOpen(true)}
       />
 
       <AnimatePresence>

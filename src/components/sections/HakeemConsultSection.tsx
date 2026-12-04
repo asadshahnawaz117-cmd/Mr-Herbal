@@ -2,7 +2,7 @@ import { FormEvent, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Calendar, CheckCircle2, Clock, Leaf, PhoneCall, ShieldCheck, ArrowRight } from 'lucide-react';
 import { ConsultationRecord } from '../../lib/db';
-import { AnimatedCheckmark, EASE_PRO, RevealBlock, StaggerGrid, StaggerItem } from '../MotionPrimitives';
+import { AnimatedCheckmark, EASE_PRO, KineticHeading, MagneticButton, RevealBlock, StaggerGrid, StaggerItem } from '../MotionPrimitives';
 
 interface HakeemConsultSectionProps {
   highlightedTargetId?: string | null;
@@ -84,9 +84,11 @@ export function HakeemConsultSection({
               <Leaf className="w-3.5 h-3.5" />
               <span>FREE Unani Consultation</span>
             </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
-              Book Your Remedy Session
-            </h1>
+            <KineticHeading
+              text="Book Your Remedy Session"
+              as="h1"
+              className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight"
+            />
             <p className="text-sm text-stone-600 mt-1 max-w-2xl">
               Speak directly with a certified Unani Hakeem for a personalized Mizaj assessment and classical herbal formulation plan.
             </p>
@@ -116,7 +118,7 @@ export function HakeemConsultSection({
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Info Panel */}
-          <RevealBlock delay={0.05} className="lg:col-span-5 space-y-4">
+          <RevealBlock x={-24} y={14} delay={0.05} className="lg:col-span-5 space-y-4">
             <div className="bg-[#064E2B] text-white rounded-2xl p-6 shadow-md space-y-5">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
@@ -176,6 +178,8 @@ export function HakeemConsultSection({
 
           {/* Booking Form Card */}
           <RevealBlock
+            x={24}
+            y={14}
             delay={0.1}
             className="lg:col-span-7 bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden"
           >
@@ -312,15 +316,14 @@ export function HakeemConsultSection({
                     />
                   </div>
 
-                  <motion.button
+                  <MagneticButton
                     type="submit"
                     disabled={submitting}
-                    whileHover={{ y: -1 }}
-                    whileTap={{ scale: 0.98 }}
+                    strength={4}
                     className="w-full py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white text-sm font-bold transition-colors cursor-pointer"
                   >
                     {submitting ? 'Scheduling Session...' : 'Confirm Remedy Session'}
-                  </motion.button>
+                  </MagneticButton>
 
                   {!isSignedIn && onSignIn && (
                     <p className="text-center text-xs text-stone-500">

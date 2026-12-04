@@ -7,7 +7,7 @@ import {
   Send,
   User,
 } from 'lucide-react';
-import { AnimatedCheckmark, EASE_PRO, RevealBlock } from '../MotionPrimitives';
+import { AnimatedCheckmark, EASE_PRO, MagneticButton, RevealBlock } from '../MotionPrimitives';
 
 interface ContactSectionProps {
   highlightedTargetId?: string | null;
@@ -216,16 +216,15 @@ export function ContactSection({
                   />
                 </div>
 
-                <motion.button
+                <MagneticButton
                   type="submit"
                   disabled={sending}
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.98 }}
+                  strength={4}
                   className="w-full py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                   <span>{sending ? 'Sending...' : 'Send Message'}</span>
-                </motion.button>
+                </MagneticButton>
               </motion.form>
             )}
           </AnimatePresence>

@@ -4,7 +4,14 @@ import {
   HealthCategoryId,
   getCategoryTargetId,
 } from '../../data/catalog';
-import { EASE_PRO, RevealBlock, StaggerGrid, StaggerItem } from '../MotionPrimitives';
+import {
+  EASE_PRO,
+  KineticHeading,
+  SPRING_BOUNCY,
+  StaggerGrid,
+  StaggerItem,
+  TiltCard,
+} from '../MotionPrimitives';
 
 interface HealthCategoriesSectionProps {
   selectedCategory: HealthCategoryId;
@@ -29,64 +36,84 @@ export function HealthCategoriesSection({
       }`}
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <RevealBlock className="flex items-center justify-center relative mb-7">
-          <h2 className="text-xl sm:text-2xl font-bold text-center text-[#16241B]">
-            Shop by Health Category
-          </h2>
+        <div className="flex items-center justify-center relative mb-7">
+          <KineticHeading
+            text="Shop by Health Category"
+            as="h2"
+            className="text-xl sm:text-2xl font-bold text-center text-[#16241B]"
+          />
           {!isStandalone && onOpenSeparatePage && (
             <motion.button
               type="button"
-              whileHover={{ x: 2 }}
-              whileTap={{ scale: 0.97 }}
-              transition={{ duration: 0.15, ease: EASE_PRO }}
+              whileHover={{ x: 4 }}
+              whileTap={{ scale: 0.96 }}
+              transition={SPRING_BOUNCY}
               onClick={onOpenSeparatePage}
-              className="hidden sm:inline-flex items-center text-xs font-bold text-[#064E2B] hover:underline underline-offset-4 absolute right-0 cursor-pointer"
+              className="inline-flex items-center text-xs font-bold text-[#064E2B] hover:underline underline-offset-4 absolute right-0 cursor-pointer"
             >
               Open Page &rarr;
             </motion.button>
           )}
-        </RevealBlock>
+        </div>
 
-        <StaggerGrid className="grid grid-cols-3 sm:grid-cols-6 gap-3 sm:gap-5">
+        <StaggerGrid stagger={0.07} className="grid grid-cols-3 sm:grid-cols-6 gap-3 sm:gap-5">
           {HEALTH_CATEGORIES.map((cat) => {
             const isSelected = selectedCategory === cat.id;
             const targetId = getCategoryTargetId(cat.id);
             const isSearchHighlighted = highlightedTargetId === targetId;
             return (
               <StaggerItem key={cat.id}>
-                <motion.button
+                <TiltCard
                   id={targetId}
-                  type="button"
-                  whileHover={{ y: -4 }}
-                  whileTap={{ scale: 0.96 }}
-                  transition={{ duration: 0.18, ease: EASE_PRO }}
-                  onClick={() => onSelectCategory(cat.id)}
-                  className={`w-full group flex flex-col items-center gap-2.5 focus:outline-none cursor-pointer scroll-mt-44 rounded-xl p-1.5 transition-shadow ${
+                  maxTilt={11}
+                  lift={-7}
+                  glareColor="rgba(6, 78, 43, 0.14)"
+                  className={`rounded-2xl transition-shadow ${
                     isSearchHighlighted ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF]/60 shadow-lg scale-105' : ''
                   }`}
                 >
-                  <div
-                    className={`w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden flex items-center justify-center transition-all ${
-                      isSelected
-                        ? 'ring-2 ring-[#064E2B] scale-105 shadow-md'
-                        : 'group-hover:shadow-sm'
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => onSelectCategory(cat.id)}
+                    className="w-full group flex flex-col items-center gap-2.5 focus:outline-none cursor-pointer scroll-mt-44 rounded-2xl p-2"
                   >
-                    <img
-                      src={cat.image}
-                      alt={cat.label}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain rounded-full transition-transform duration-200 group-hover:scale-108"
-                    />
-                  </div>
-                  <span
-                    className={`text-xs sm:text-[13px] font-semibold text-center leading-tight transition-colors ${
-                      isSelected ? 'text-[#064E2B] underline underline-offset-4' : 'text-[#16241B]'
-                    }`}
-                  >
-                    {cat.label}
-                  </span>
-                </motion.button>
+                    <div className="relative">
+                      {isSelected && (
+                        <motion.span
+                          layoutId="active-category-ring"
+                          transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                          className="absolute -inset-1.5 rounded-full border-2 border-[#E5C143] bg-[#FAF4DF]/45 z-0"
+                        />
+                      )}
+                      <motion.div
+                        whileHover={{ rotate: 4, scale: 1.08 }}
+                        whileTap={{ scale: 0.93 }}
+                        transition={{ duration: 0.22, ease: EASE_PRO }}
+                        className={`relative z-10 w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden flex items-center justify-center transition-all ${
+                          isSelected
+                            ? 'ring-2 ring-[#064E2B] shadow-md bg-white'
+                            : 'group-hover:ring-2 group-hover:ring-[#E5C143] group-hover:shadow-md bg-white'
+                        }`}
+                      >
+                        <img
+                          src={cat.image}
+                          alt={cat.label}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain rounded-full transition-transform duration-300 group-hover:scale-110"
+                        />
+                      </motion.div>
+                    </div>
+                    <span
+                      className={`text-xs sm:text-[13px] font-semibold text-center leading-tight transition-colors ${
+                        isSelected
+                          ? 'text-[#064E2B] underline underline-offset-4'
+                          : 'text-[#16241B] group-hover:text-[#064E2B]'
+                      }`}
+                    >
+                      {cat.label}
+                    </span>
+                  </button>
+                </TiltCard>
               </StaggerItem>
             );
           })}

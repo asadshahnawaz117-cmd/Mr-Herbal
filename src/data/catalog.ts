@@ -64,6 +64,7 @@ export type SectionPageId =
   | 'contact'
   | 'about'
   | 'policies'
+  | 'track'
   | 'backend';
 
 export interface StoreSettings {
@@ -101,39 +102,55 @@ export interface BlogArticle {
   points: string[];
 }
 
-export const HERO_SLIDES = [
+export interface HeroSlideItem {
+  id: string;
+  signature?: string;
+  headline: string;
+  badgeTop: string;
+  badgeValue: string;
+  badgeBottom: string;
+  primaryCta: string;
+  secondaryCta: string;
+  image: string;
+  caption: string;
+}
+
+export const HERO_SLIDES: HeroSlideItem[] = [
   {
     id: 'slide-1',
+    signature: 'Herbs',
     headline: 'Pure Hikmat, Proven Relief',
-    badgeTop: 'Flat',
+    badgeTop: 'FLAT',
     badgeValue: '25%',
-    badgeBottom: 'Off',
+    badgeBottom: 'OFF',
     primaryCta: 'Shop Herbal Deals',
-    secondaryCta: 'Book Your Remedy Session',
-    image: '/src/assets/images/karar_matab_hero_products_1796120003402.jpg',
+    secondaryCta: 'Book Your Remedy Today!',
+    image: '/src/assets/images/karar_hero_bottles_1796301176209.jpg',
     caption: '360+ classical Unani formulations prepared with pure botanicals.',
   },
   {
     id: 'slide-2',
-    headline: 'Custom Herbal Baskets',
-    badgeTop: 'Save',
+    signature: 'Unani',
+    headline: '100% Pure Unani, Daily Vitality',
+    badgeTop: 'SAVE',
     badgeValue: '30%',
-    badgeBottom: 'Today',
+    badgeBottom: 'NOW',
     primaryCta: 'Shop Herbal Deals',
-    secondaryCta: 'Book Your Remedy Session',
-    image: '/src/assets/images/karar_matab_hero_products_1796120003402.jpg',
-    caption: 'Pick any 3 classical remedies for gut, immunity, or daily vitality.',
+    secondaryCta: 'Book Your Remedy Today!',
+    image: '/src/assets/images/karar_hero_bottles_1796301176209.jpg',
+    caption: 'Classical Unani remedies prepared with laboratory-tested raw botanicals.',
   },
   {
     id: 'slide-3',
-    headline: '100% Pure Raw Botanicals',
-    badgeTop: 'Up to',
-    badgeValue: '50%',
-    badgeBottom: 'Off',
+    signature: 'Hikmat',
+    headline: 'Traditional Herbs, Modern Care',
+    badgeTop: 'FREE',
+    badgeValue: 'COD',
+    badgeBottom: 'OVER RS. 2000',
     primaryCta: 'Shop Herbal Deals',
-    secondaryCta: 'Book Your Remedy Session',
+    secondaryCta: 'Book Your Remedy Today!',
     image: '/src/assets/images/karar_matab_hero_products_1796120003402.jpg',
-    caption: 'Lab-screened roots, seeds, arq distillates, and majoon blends.',
+    caption: 'Pick any 3 classical remedies for gut, immunity, or daily vitality.',
   },
 ];
 
@@ -498,6 +515,150 @@ export const CATALOG_PRODUCTS: ProductItem[] = [
     description: 'Cooling botanical herbal distillate refill for healthy liver function and calm digestion.',
     ingredients: ['Kasni', 'Pudina', 'Fennel', 'Rose Extract'],
     dosage: '2 tablespoons in water before meals.',
+  },
+
+  // Joint & Pain Relief Formulations
+  {
+    id: 'hab-e-suranjan-gold',
+    name: 'Hab-e-Suranjan Gold Tabs (50 Tabs)',
+    badgeLabel: 'Classical Pain Care',
+    price: 950,
+    originalPrice: 1350,
+    discountBadge: '30% Off',
+    rating: 4.9,
+    reviewsCount: 112,
+    image: '/assets/extracted/best_3.png',
+    category: 'Joint & Pain Relief',
+    section: 'bestseller',
+    weight: '50 Tablets',
+    description: 'Ancient classical Unani tablet formula crafted with Colchicum root (Suranjan) to neutralize uric acid and relieve acute knee and sciatica stiffness.',
+    ingredients: ['Suranjan Shireen', 'Zanjabeel (Ginger)', 'Aloe Vera Resin', 'Turbud'],
+    dosage: '1 to 2 tablets twice daily with warm milk after meals.',
+  },
+  {
+    id: 'roghan-babuna-joint',
+    name: 'Roghan Babuna Chamomile Oil (100ml)',
+    badgeLabel: 'Deep Absorption',
+    price: 850,
+    originalPrice: 1200,
+    discountBadge: '25% Off',
+    rating: 4.8,
+    reviewsCount: 78,
+    image: '/assets/extracted/refill_1.png',
+    category: 'Joint & Pain Relief',
+    section: 'bestseller',
+    weight: '100ml Bottle',
+    description: 'Soothing chamomile and wintergreen joint massage oil for lumbar tension, cervical stiffness, and knee mobility.',
+    ingredients: ['Babuna (Chamomile)', 'Til Oil', 'Wintergreen', 'Camphor'],
+    dosage: 'Warm slightly and massage onto joints twice daily.',
+  },
+
+  // Men's Vitality Formulations
+  {
+    id: 'labub-kabeer-shahi',
+    name: 'Labub Kabeer Shahi (250g Jar)',
+    badgeLabel: 'Restorative Electuary',
+    price: 1650,
+    originalPrice: 2350,
+    discountBadge: '30% Off',
+    rating: 4.9,
+    reviewsCount: 187,
+    image: '/assets/extracted/best_2.png',
+    category: "Men's Vitality",
+    section: 'bestseller',
+    weight: '250g Jar',
+    description: 'Premier Unani nerve and vitality electuary blended with Kashmiri saffron, musk mallow, and forty classical botanicals to restore core physical vigor.',
+    ingredients: ['Kashmiri Zafran', 'Amber', 'Salab Misri', 'Mastagi Romi', 'Raw Honey'],
+    dosage: '1 teaspoon every morning with warm milk.',
+  },
+  {
+    id: 'kushta-qali-capsules',
+    name: "Kushta Qal'i Classical Capsules (30 Caps)",
+    badgeLabel: 'Classical Hikmat',
+    price: 1250,
+    originalPrice: 1750,
+    discountBadge: '28% Off',
+    rating: 4.8,
+    reviewsCount: 94,
+    image: '/assets/extracted/refill_3.png',
+    category: "Men's Vitality",
+    section: 'bestseller',
+    weight: '30 Herbal Capsules',
+    description: 'Time-tested Unani metallic calx (calcinated herbal compound) for nervous system replenishment, core stamina, and spinal nerve tone.',
+    ingredients: ['Qal’i Shahi Calx', 'Cardamom', 'Bambusa Silicate (Tabasheer)', 'Starch Free Shell'],
+    dosage: '1 capsule morning and evening with milk.',
+  },
+
+  // Herbal Oils
+  {
+    id: 'roghan-badam-shireen',
+    name: 'Roghan Badam Shireen (120ml)',
+    badgeLabel: '100% Pure Sweet Almond',
+    price: 1100,
+    originalPrice: 1550,
+    discountBadge: '29% Off',
+    rating: 4.9,
+    reviewsCount: 230,
+    image: '/assets/extracted/cat_6.png',
+    category: 'Herbal Oils',
+    section: 'bestseller',
+    weight: '120ml Glass Bottle',
+    description: 'Pure cold-pressed virgin sweet almond oil suitable for both internal wellness and external scalp, face, and body rejuvenation.',
+    ingredients: ['100% Cold-Pressed Sweet Almond Kernel Oil'],
+    dosage: '5-10ml in warm milk at night or apply directly to scalp and skin.',
+  },
+  {
+    id: 'roghan-kalonji-virgin',
+    name: 'Roghan Kalonji Virgin Black Seed Oil (100ml)',
+    badgeLabel: 'Extra Virgin',
+    price: 890,
+    originalPrice: 1250,
+    discountBadge: '28% Off',
+    rating: 4.9,
+    reviewsCount: 165,
+    image: '/assets/extracted/refill_1.png',
+    category: 'Herbal Oils',
+    section: 'bestseller',
+    weight: '100ml Bottle',
+    description: 'Extra virgin cold-pressed Nigella Sativa oil rich in Thymoquinone for daily immunity, topical joint soothing, and hair root strength.',
+    ingredients: ['100% Pure Cold-Pressed Nigella Sativa Oil'],
+    dosage: 'Half teaspoon with honey or apply topically.',
+  },
+  {
+    id: 'roghan-kahu-banafsha',
+    name: 'Roghan Kahu & Banafsha Night Oil (100ml)',
+    badgeLabel: 'Cooling & Calming',
+    price: 780,
+    originalPrice: 1100,
+    discountBadge: '29% Off',
+    rating: 4.8,
+    reviewsCount: 88,
+    image: '/assets/extracted/best_3.png',
+    category: 'Herbal Oils',
+    section: 'bestseller',
+    weight: '100ml Bottle',
+    description: 'Cooling classical herbal oil prepared with violet blossom (Banafsha) and lettuce seeds (Kahu) for deep relaxing sleep and temple massage.',
+    ingredients: ['Gul-e-Banafsha', 'Tukhm Kahu', 'Til Oil', 'Rose Essence'],
+    dosage: 'Massage gently into temples and soles of feet before bedtime.',
+  },
+
+  // Raw Herbs & Immunity
+  {
+    id: 'pure-tukhm-balanga',
+    name: 'Tukhm Balanga & Gond Katira Pouch (250g)',
+    badgeLabel: 'Natural Cooling',
+    price: 680,
+    originalPrice: 950,
+    discountBadge: '28% Off',
+    rating: 4.8,
+    reviewsCount: 104,
+    image: '/assets/extracted/bulk_2.png',
+    category: 'Pure Raw Herbs',
+    section: 'bulk',
+    weight: '250g Airtight Pouch',
+    description: 'Premium graded wild basil seeds (Tukhm Balanga) and tragacanth gum (Gond Katira) for cooling summer drinks and gut soothing.',
+    ingredients: ['Tukhm Balanga', 'Gond Katira Flakes'],
+    dosage: 'Soak 1 teaspoon in water overnight; drink with milk or sharbat.',
   },
 ];
 

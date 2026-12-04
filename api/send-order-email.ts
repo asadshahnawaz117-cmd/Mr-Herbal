@@ -2,7 +2,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import nodemailer from 'nodemailer';
 
 const OWNER_EMAIL = 'asadshahnawaz117@gmail.com';
-const CANONICAL_SITE_ORIGIN = 'https://mr-herbal-3jc5.vercel.app';
 
 interface OrderItemInput {
   name?: unknown;
@@ -309,79 +308,14 @@ export async function handleSendOrderEmail(req: ApiReq, res: ApiRes): Promise<vo
     }
   }
 
-  // 3. Priority 3: Server-side FormSubmit AJAX relay (consistent Origin/Referer, bypasses client CORS/adblockers)
-  try {
-    const formSubmitPayload = {
-      name: customerName,
-      email: isValidEmail(customerEmail) ? customerEmail : OWNER_EMAIL,
-      message: textBody,
-      _subject: subject,
-      _template: 'table',
-      _captcha: 'false',
-      ...(isValidEmail(customerEmail) && !isAcceptedNotice ? { _replyto: customerEmail } : {}),
-      'Order ID': `#${orderId}`,
-      'Customer Name': customerName,
-      'Phone / WhatsApp': phone || 'Not provided',
-      'City': city || 'Not provided',
-      'Delivery Address': address || 'Not provided',
-      'Ordered Items': formattedLines.join(' | '),
-      'Total Payable (COD)': `Rs. ${totalAmount.toLocaleString()}`,
-    };
-
-    const fsRes = await fetch(
-      `https://formsubmit.co/ajax/${encodeURIComponent(targetRecipient)}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Origin: CANONICAL_SITE_ORIGIN,
-          Referer: `${CANONICAL_SITE_ORIGIN}/`,
-        },
-        body: JSON.stringify(formSubmitPayload),
-      }
-    );
-
-    const fsJson = (await fsRes.json().catch(() => ({}))) as {
-      success?: boolean | string;
-      message?: string;
-    };
-    const msg = String(fsJson.message || '');
-
-    if (msg.toLowerCase().includes('activate') || msg.toLowerCase().includes('confirm')) {
-      sendJson(res, 200, {
-        ok: true,
-        status: 'needs_activation',
-        provider: 'formsubmit',
-        providerMessage: msg,
-      });
-      return;
-    }
-
-    if (fsRes.ok && (fsJson.success === true || fsJson.success === 'true')) {
-      sendJson(res, 200, {
-        ok: true,
-        status: 'sent',
-        provider: 'formsubmit',
-        providerMessage: msg,
-      });
-      return;
-    }
-
-    sendJson(res, 200, {
-      ok: false,
-      status: 'fallback_ready',
-      provider: 'formsubmit',
-      providerMessage: msg,
-    });
-  } catch (err) {
-    console.warn('Server FormSubmit relay error:', err);
-    sendJson(res, 200, {
-      ok: false,
-      status: 'fallback_ready',
-      provider: 'none',
-    });
-  }
+  // 3. Server email secrets not configured yet -> let browser run client FormSubmit relay directly
+  sendJson(res, 200, {
+    ok: false,
+    configured: false,
+    status: 'use_client_relay',
+    provider: 'none',
+    providerMessage: 'No server SMTP or Resend key configured; using client relay.',
+  });
 }
 
 export default async function handler(req: ApiReq, res: ApiRes): Promise<void> {

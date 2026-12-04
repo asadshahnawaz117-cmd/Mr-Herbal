@@ -14,6 +14,7 @@ interface FooterSectionProps {
   onOpenAbout: () => void;
   onOpenContact: () => void;
   onOpenPolicies: () => void;
+  onOpenTrack?: () => void;
   onOpenFaqs: () => void;
   onOpenShipping: () => void;
   onOpenBackend?: () => void;
@@ -30,6 +31,7 @@ export function FooterSection({
   onOpenAbout,
   onOpenContact,
   onOpenPolicies,
+  onOpenTrack,
   onOpenFaqs,
   onOpenShipping,
   onSelectCategory,
@@ -62,6 +64,7 @@ export function FooterSection({
                 { label: 'Home', action: onGoHome },
                 { label: 'About Us', action: onOpenAbout },
                 { label: 'Contact Us', action: onOpenContact },
+                ...(onOpenTrack ? [{ label: 'Track Order', action: onOpenTrack }] : []),
                 { label: 'Our Policies', action: onOpenPolicies },
               ].map((item) => (
                 <li key={item.label}>
@@ -172,9 +175,10 @@ export function FooterSection({
                   />
                   <motion.button
                     type="submit"
-                    whileTap={{ scale: 0.94 }}
+                    whileHover={{ x: 2, scale: 1.05 }}
+                    whileTap={{ scale: 0.92 }}
                     aria-label="Subscribe to newsletter"
-                    className="w-10 bg-[#E5C143] hover:bg-[#D8B135] text-[#112A1B] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                    className="anim-sheen-btn w-10 bg-[#E5C143] hover:bg-[#D8B135] text-[#112A1B] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                   >
                     <ArrowRight className="w-4 h-4" />
                   </motion.button>

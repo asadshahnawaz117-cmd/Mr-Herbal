@@ -37,7 +37,7 @@ import {
   generateOrderReceiptPng,
   sendOrderEmailToOwner,
 } from '../lib/email';
-import { AnimatedCheckmark, EASE_PRO } from './MotionPrimitives';
+import { AnimatedCheckmark, EASE_PRO, SPRING_BOUNCY } from './MotionPrimitives';
 
 export interface CartEntry {
   id: string;
@@ -685,10 +685,10 @@ export function CustomBasketModal({
             role="dialog"
             aria-modal="true"
             aria-label="Customize Herbal Basket"
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ duration: 0.22, ease: EASE_PRO }}
+            exit={{ opacity: 0, scale: 0.94, y: 12 }}
+            transition={SPRING_BOUNCY}
             className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
           >
         <div className="px-6 py-4 bg-[#064E2B] text-white flex items-center justify-between">
@@ -784,17 +784,19 @@ export function CustomBasketModal({
           >
             Cancel
           </button>
-          <button
+          <motion.button
             type="button"
             disabled={selectedIds.length !== requiredCount}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.96 }}
             onClick={() => {
               onAddBasketToCart(preset.title, selectedProducts, preset.price, preset.image);
               onClose();
             }}
-            className="px-5 py-2.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:bg-stone-300 text-white text-sm font-semibold transition-colors cursor-pointer"
+            className="anim-sheen-btn px-5 py-2.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:bg-stone-300 text-white text-sm font-semibold transition-colors cursor-pointer"
           >
             Add Custom Basket — Rs. {preset.price.toLocaleString()}
-          </button>
+          </motion.button>
         </div>
           </motion.div>
         </motion.div>
@@ -831,23 +833,27 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
             role="dialog"
             aria-modal="true"
             aria-label={product.name}
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ duration: 0.22, ease: EASE_PRO }}
+            exit={{ opacity: 0, scale: 0.94, y: 12 }}
+            transition={SPRING_BOUNCY}
             className="w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden"
           >
         <div className="p-6 grid grid-cols-1 sm:grid-cols-5 gap-6 items-start">
-          <div className="sm:col-span-2 bg-stone-50 rounded-xl border border-stone-200 p-4 flex items-center justify-center relative">
+          <div className="sm:col-span-2 bg-stone-50 rounded-xl border border-stone-200 p-4 flex items-center justify-center relative overflow-hidden">
             {product.discountBadge && (
               <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#E02424] text-white text-[11px] font-bold">
                 {product.discountBadge}
               </span>
             )}
-            <img
+            <motion.img
               src={product.image}
               alt={product.name}
               referrerPolicy="no-referrer"
+              initial={{ scale: 0.86, rotate: -4 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={SPRING_BOUNCY}
+              whileHover={{ scale: 1.07 }}
               className="w-36 h-36 object-contain"
             />
           </div>
@@ -922,12 +928,14 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
               </div>
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.97 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.95 }}
+                transition={SPRING_BOUNCY}
                 onClick={() => {
                   onAddToCart(product, qty);
                   onClose();
                 }}
-                className="flex-1 h-10 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-sm font-semibold transition-colors cursor-pointer"
+                className="anim-sheen-btn flex-1 h-10 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 Add to Cart
               </motion.button>
@@ -1193,10 +1201,10 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
             role="dialog"
             aria-modal="true"
             aria-label="Order on WhatsApp"
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 10 }}
-            transition={{ duration: 0.22, ease: EASE_PRO }}
+            exit={{ opacity: 0, scale: 0.94, y: 12 }}
+            transition={SPRING_BOUNCY}
             className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
           >
         <div className="px-6 py-4 bg-[#16A34A] text-white flex items-center justify-between">
@@ -1270,15 +1278,18 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
                   {copied ? <Check className="w-4 h-4 text-[#16A34A]" /> : <Copy className="w-4 h-4" />}
                   {copied ? 'Copied' : 'Copy Text'}
                 </button>
-                <button
+                <motion.button
                   type="button"
                   disabled={sending}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.95 }}
+                  transition={SPRING_BOUNCY}
                   onClick={handleSendWhatsAppAndEmail}
-                  className="flex-1 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                  className="anim-sheen-btn flex-1 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>{sending ? 'Sending...' : 'Send Order Request'}</span>
-                </button>
+                </motion.button>
               </div>
             </>
           )}

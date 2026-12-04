@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { LogIn, LogOut, Search, ShoppingCart, User as UserIcon, X } from 'lucide-react';
+import { LogIn, LogOut, Package, Search, ShoppingCart, User as UserIcon, X, Sun, Moon, Mic } from 'lucide-react';
 import {
   NAV_ITEMS,
   NavCategoryItem,
@@ -9,7 +9,7 @@ import {
   searchSiteItems,
 } from '../data/catalog';
 import { KararLeafMark } from './Icons';
-import { EASE_PRO, ScrollProgressHairline } from './MotionPrimitives';
+import { EASE_PRO, MagneticButton, ScrollProgressHairline, SPRING_BOUNCY } from './MotionPrimitives';
 
 interface HeaderProps {
   searchQuery: string;
@@ -19,6 +19,7 @@ interface HeaderProps {
   cartCount: number;
   onOpenCart: () => void;
   onOpenWhatsApp: () => void;
+  onOpenTrack?: () => void;
   onResetHome: () => void;
   onJumpToResult: (entry: SearchResultEntry, index: number) => void;
   onSubmitSearch: () => void;
@@ -30,6 +31,9 @@ interface HeaderProps {
   signingIn?: boolean;
   onSignIn: () => void;
   onSignOut: () => void;
+  isLightsOn?: boolean;
+  onOpenLampModal?: () => void;
+  onOpenVoiceSearch?: () => void;
 }
 
 export function Header({
@@ -40,6 +44,7 @@ export function Header({
   cartCount,
   onOpenCart,
   onOpenWhatsApp,
+  onOpenTrack,
   onResetHome,
   onJumpToResult,
   onSubmitSearch,
@@ -51,8 +56,11 @@ export function Header({
   signingIn = false,
   onSignIn,
   onSignOut,
+  isLightsOn = true,
+  onOpenLampModal,
+  onOpenVoiceSearch,
 }: HeaderProps) {
-
+  const [searchExpanded, setSearchExpanded] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const desktopSearchRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
@@ -92,12 +100,15 @@ export function Header({
         clean === 'back-and' ||
         clean === 'backend' ||
         clean === 'back-end' ||
-        clean === 'admin') &&
+        clean === 'admin' ||
+        clean === 'dashboard') &&
       onOpenBackend
     ) {
-      setSearchOpen(false);
       onOpenBackend();
+      return;
     }
+
+    onSubmitSearch();
   };
 
   const handleFormSubmit = (e: FormEvent) => {
@@ -123,68 +134,163 @@ export function Header({
     onSubmitSearch();
   };
 
-
+  const handleSearchButtonClick = () => {
+    if (!searchExpanded) {
+      setSearchExpanded(true);
+      setSearchOpen(true);
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance('Hello sir, I can help you');
+          utterance.rate = 1.0;
+          utterance.pitch = 1.05;
+          window.speechSynthesis.speak(utterance);
+        }
+      } catch {
+        // ignore
+      }
+    }
+  };
 
   const renderDropdown = () => {
+    const popularSearches = [
+      'Herbal Capsules',
+      'Pure Shilajit',
+      'Amla Powder',
+      'Neem Powder',
+      'Moringa Powder',
+      'Majoon e Ajeeb',
+      'Piles Care',
+      'Pain Relief Oil',
+    ];
+
+    const quickPages = [
+      { label: 'Home Storefront', id: 'home' },
+      { label: 'Herbal Remedies & Bestsellers', id: 'bestsellers' },
+      { label: 'Jari Bootiyan (Bulk Herbs)', id: 'bulk-herbs' },
+      { label: 'Custom Herbal Baskets', id: 'custom-baskets' },
+      { label: 'Combo Deals (Save 30%)', id: 'todays-deals' },
+      { label: 'Book Hakeem Consultation', id: 'hakeem-consult' },
+      { label: 'Hikmat Journal (Blog)', id: 'blog' },
+      { label: 'Track Order Status', id: 'track' },
+      { label: 'Contact Us', id: 'contact' },
+    ];
+
     return (
       <AnimatePresence>
-        {searchOpen && searchQuery.trim().length > 0 && (
+        {searchOpen && (
           <motion.div
             initial={{ opacity: 0, y: -6, scale: 0.99 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.99 }}
             transition={{ duration: 0.16, ease: EASE_PRO }}
-            className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-stone-200 rounded-xl shadow-xl overflow-hidden z-50"
+            className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-stone-200 rounded-2xl shadow-2xl overflow-hidden z-50 p-4"
           >
-            {dropdownMatches.length > 0 ? (
-              <>
-                <ul className="divide-y divide-stone-100 max-h-80 overflow-y-auto">
-                  {dropdownMatches.map((entry, idx) => (
-                    <li key={entry.id}>
-                      <button
-                        type="button"
-                        onClick={() => handleSelectEntry(entry, idx)}
-                        className="w-full px-3.5 py-2.5 flex items-center gap-3 hover:bg-[#FAF4DF]/75 text-left transition-colors cursor-pointer"
-                      >
-                        <img
-                          src={entry.image}
-                          alt={entry.title}
-                          referrerPolicy="no-referrer"
-                          className="w-12 h-12 object-contain rounded-lg bg-[#F6F6F6] border border-stone-100 p-0.5 shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-stone-900 truncate">{entry.title}</p>
-                          <p className="text-xs text-[#064E2B] font-medium truncate">
-                            {entry.displaySection}
-                          </p>
-                        </div>
-                        {'price' in entry && entry.price !== undefined ? (
-                          <span className="text-sm font-bold text-[#064E2B] tabular-nums shrink-0">
-                            Rs. {entry.price.toLocaleString()}
-                          </span>
-                        ) : (
-                          <span className="text-[11px] font-bold text-[#064E2B] bg-[#DCEEE1] px-2 py-0.5 rounded shrink-0">
-                            Go &rarr;
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchOpen(false);
-                    onSubmitSearch();
-                  }}
-                  className="w-full px-4 py-2 bg-[#FAF4DF] hover:bg-[#EFE1B4] text-xs font-bold text-[#064E2B] text-center border-t border-stone-200 transition-colors cursor-pointer"
-                >
-                  Jump to item on page ({allMatches.length} {allMatches.length === 1 ? 'match' : 'matches'}) &rarr;
-                </button>
-              </>
+            {searchQuery.trim().length > 0 ? (
+              dropdownMatches.length > 0 ? (
+                <>
+                  <ul className="divide-y divide-stone-100 max-h-80 overflow-y-auto">
+                    {dropdownMatches.map((entry, idx) => (
+                      <li key={entry.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectEntry(entry, idx)}
+                          className="w-full px-3.5 py-2.5 flex items-center gap-3 hover:bg-[#FAF4DF]/75 text-left transition-colors cursor-pointer"
+                        >
+                          <img
+                            src={entry.image}
+                            alt={entry.title}
+                            referrerPolicy="no-referrer"
+                            className="w-12 h-12 object-contain rounded-lg bg-[#F6F6F6] border border-stone-100 p-0.5 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-stone-900 truncate">{entry.title}</p>
+                            <p className="text-xs text-[#064E2B] font-medium truncate">
+                              {entry.displaySection}
+                            </p>
+                          </div>
+                          {'price' in entry && entry.price !== undefined ? (
+                            <span className="text-sm font-bold text-[#064E2B] tabular-nums shrink-0">
+                              Rs. {entry.price.toLocaleString()}
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-bold text-[#064E2B] bg-[#DCEEE1] px-2 py-0.5 rounded shrink-0">
+                              Go &rarr;
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchOpen(false);
+                      onSubmitSearch();
+                    }}
+                    className="w-full mt-2 px-4 py-2 bg-[#FAF4DF] hover:bg-[#EFE1B4] text-xs font-bold text-[#064E2B] text-center rounded-xl border border-stone-200 transition-colors cursor-pointer"
+                  >
+                    Jump to item on page ({allMatches.length} {allMatches.length === 1 ? 'match' : 'matches'}) &rarr;
+                  </button>
+                </>
+              ) : (
+                <div className="px-4 py-4 text-sm text-stone-500 text-center">
+                  No items found for &ldquo;{searchQuery}&rdquo;
+                </div>
+              )
             ) : (
-              <div className="px-4 py-4 text-sm text-stone-500 text-center">
-                No items found for &ldquo;{searchQuery}&rdquo;
+              <div className="space-y-4">
+                <div>
+                  <div className="text-[11px] font-bold text-stone-400 uppercase tracking-wider mb-2.5">
+                    Popular Searches
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {popularSearches.map((term) => (
+                      <button
+                        key={term}
+                        type="button"
+                        onClick={() => {
+                          onSearchChange(term);
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-[#F2F8F4] hover:bg-[#E5EEF0] border border-emerald-900/10 text-xs font-bold text-[#064E2B] transition-colors cursor-pointer shadow-2xs"
+                      >
+                        {term}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-stone-100">
+                  <div className="text-[11px] font-bold text-stone-400 uppercase tracking-wider mb-2">
+                    Quick Storefront Pages
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-52 overflow-y-auto no-scrollbar">
+                    {quickPages.map((page) => (
+                      <button
+                        key={page.id}
+                        type="button"
+                        onClick={() => {
+                          setSearchOpen(false);
+                          onSearchChange('');
+                          const matchedNav = NAV_ITEMS.find((n) => n.pageId === page.id || n.id === page.id);
+                          if (matchedNav) {
+                            onSelectNav(matchedNav);
+                          } else {
+                            onSelectNav({
+                              id: page.id,
+                              label: page.label,
+                              pageId: page.id as any,
+                            });
+                          }
+                        }}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-stone-50 text-xs font-semibold text-stone-700 hover:text-[#064E2B] text-left transition-colors cursor-pointer group"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#064E2B] group-hover:scale-125 transition-transform" />
+                        <span className="truncate">{page.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
           </motion.div>
@@ -196,11 +302,16 @@ export function Header({
   return (
     <header className="sticky top-0 z-40 w-full bg-white shadow-xs">
       <ScrollProgressHairline />
-      {/* Top Green Announcement Strip */}
-      <div className="w-full bg-[#064E2B] text-white text-[11px] sm:text-xs font-medium py-1.5 px-4 text-center">
-        {announcementText || 'Free Delivery Over Rs. 2000 | 100% Pure Unani Herbal Care'}
+      {/* Top Green Announcement Strip with Shimmer */}
+      <div className="relative w-full bg-[#064E2B] text-white text-[11px] sm:text-xs font-medium py-1.5 px-4 text-center overflow-hidden">
+        <span
+          aria-hidden="true"
+          className="anim-ribbon-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#E5C143]/22 to-transparent"
+        />
+        <span className="relative z-10">
+          {announcementText || 'Free Delivery Over Rs. 2000 | 100% Pure Unani Herbal Care'}
+        </span>
       </div>
-
 
       {/* Main White Header Row */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4 sm:gap-8">
@@ -224,37 +335,80 @@ export function Header({
           </div>
         </motion.button>
 
-        {/* Search Input with Instant Dropdown (Desktop) */}
-        <div ref={desktopSearchRef} className="relative flex-1 max-w-xl hidden md:block">
-          <form onSubmit={handleFormSubmit} className="relative flex items-center">
-            <input
-              type="search"
-              value={searchQuery}
-              onFocus={() => setSearchOpen(true)}
-              onChange={(e) => handleInputChange(e.target.value)}
-              placeholder="Search herbs, oils, majoon, baskets, or remedies..."
-              aria-label="Search herbal products"
-              className="w-full h-10 pl-4 pr-16 rounded-lg border border-stone-300 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15 transition-colors"
-            />
-
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => onSearchChange('')}
-                aria-label="Clear search"
-                className="absolute right-10 text-stone-400 hover:text-stone-700 p-1 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-            <button
-              type="submit"
-              aria-label="Submit search"
-              className="absolute right-1.5 w-7 h-7 rounded-md bg-[#064E2B] hover:bg-[#054424] text-white flex items-center justify-center transition-colors cursor-pointer"
+        {/* Collapsible Search Button matching video reference (Click to expand into search bar) */}
+        <div ref={desktopSearchRef} className="relative flex-1 max-w-xl hidden md:flex items-center justify-center">
+          {!searchExpanded ? (
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.08 }}
+              whileTap={{ scale: 0.92 }}
+              transition={SPRING_BOUNCY}
+              onClick={handleSearchButtonClick}
+              aria-label="Open search"
+              className="w-11 h-11 rounded-full bg-[#064E2B] hover:bg-[#054424] text-white flex items-center justify-center shadow-md cursor-pointer border-2 border-[#E5C143]"
             >
-              <Search className="w-3.5 h-3.5" />
-            </button>
-          </form>
+              <Search className="w-5 h-5 text-white" />
+            </motion.button>
+          ) : (
+            <motion.form
+              initial={{ width: 44, opacity: 0 }}
+              animate={{ width: '100%', opacity: 1 }}
+              transition={{ duration: 0.32, ease: EASE_PRO }}
+              onSubmit={handleFormSubmit}
+              className="relative flex items-center w-full"
+            >
+              <div className="absolute left-3 w-7 h-7 rounded-full bg-[#064E2B]/10 flex items-center justify-center pointer-events-none shrink-0">
+                <KararLeafMark className="w-5 h-5 text-[#064E2B]" />
+              </div>
+              <input
+                type="search"
+                autoFocus
+                value={searchQuery}
+                onFocus={() => setSearchOpen(true)}
+                onChange={(e) => handleInputChange(e.target.value)}
+                placeholder="Search remedies, SKU, herbs (e.g. Pure Shilajit)..."
+                aria-label="Search herbal products"
+                className="w-full h-11 pl-12 pr-20 rounded-full border border-[#064E2B]/40 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/20 transition-all shadow-md"
+              />
+
+              <div className="absolute right-2 flex items-center gap-1">
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => onSearchChange('')}
+                    aria-label="Clear search"
+                    className="p-1.5 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onOpenVoiceSearch) {
+                      onOpenVoiceSearch();
+                    } else {
+                      onSearchChange('Pure Shilajit');
+                      setSearchOpen(true);
+                    }
+                  }}
+                  title="Search by voice"
+                  aria-label="Voice search"
+                  className="w-8 h-8 rounded-full bg-[#EBF5EE] hover:bg-[#DCEEE1] text-[#064E2B] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <Mic className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchExpanded(false)}
+                  title="Close search"
+                  className="p-1.5 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </motion.form>
+          )}
 
           {renderDropdown()}
         </div>
@@ -295,34 +449,90 @@ export function Header({
           <motion.button
             type="button"
             onClick={onOpenCart}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.94 }}
-            transition={{ duration: 0.15, ease: EASE_PRO }}
+            whileHover={{ scale: 1.09, y: -1 }}
+            whileTap={{ scale: 0.92 }}
+            transition={SPRING_BOUNCY}
             aria-label={`Open shopping cart with ${cartCount} items`}
-            className="relative p-2 text-stone-700 hover:text-[#064E2B] transition-colors rounded-lg hover:bg-stone-100 focus-visible:ring-2 focus-visible:ring-[#064E2B] cursor-pointer"
+            className="relative p-2 text-stone-700 hover:text-[#064E2B] transition-colors rounded-lg hover:bg-[#FAF4DF] focus-visible:ring-2 focus-visible:ring-[#064E2B] cursor-pointer"
           >
-            <ShoppingCart className="w-6 h-6" />
+            <motion.span
+              key={`cart-icon-${cartCount}`}
+              initial={cartCount > 0 ? { rotate: -14, scale: 1.18 } : false}
+              animate={{ rotate: 0, scale: 1 }}
+              transition={SPRING_BOUNCY}
+              className="inline-flex"
+            >
+              <ShoppingCart className="w-6 h-6" />
+            </motion.span>
             <motion.span
               key={cartCount}
-              initial={{ scale: 0.72 }}
-              animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 480, damping: 24 }}
-              className="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-[#064E2B] text-white text-[11px] font-bold flex items-center justify-center tabular-nums"
+              initial={{ scale: 0.55, y: -4 }}
+              animate={{ scale: 1, y: 0 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 18 }}
+              className="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-[#064E2B] text-white text-[11px] font-bold flex items-center justify-center tabular-nums shadow-xs"
             >
               {cartCount}
             </motion.span>
           </motion.button>
 
-          <motion.button
-            type="button"
+          {onOpenTrack && (
+            <motion.button
+              type="button"
+              onClick={onOpenTrack}
+              whileHover={{ scale: 1.05, y: -1 }}
+              whileTap={{ scale: 0.95 }}
+              transition={SPRING_BOUNCY}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg bg-[#EBF5EE] hover:bg-[#DCEEE1] border border-[#064E2B]/25 text-[#064E2B] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+            >
+              <Package className="w-4 h-4 text-[#064E2B]" />
+              <span className="hidden sm:inline">Track Package</span>
+              <span className="sm:hidden">Track</span>
+            </motion.button>
+          )}
+
+          {/* Hanging Lamp / Theme Toggle Button with Sun and Moon */}
+          {onOpenLampModal && (
+            <motion.button
+              type="button"
+              onClick={onOpenLampModal}
+              whileHover={{ scale: 1.05, y: -1 }}
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_BOUNCY}
+              title={
+                isLightsOn
+                  ? 'Lights on (Day Mode) - Click to open hanging lamp'
+                  : 'Lights off (Night Mode) - Click to open hanging lamp'
+              }
+              aria-label="Toggle hanging lamp theme"
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-xs ${
+                isLightsOn
+                  ? 'bg-[#FAF4DF] hover:bg-[#F3E7C4] text-[#16241B] border border-[#E5C143]/60'
+                  : 'bg-[#182C20] hover:bg-[#20392A] text-[#FAF4DF] border border-[#E5C143]/40'
+              }`}
+            >
+              <span className="relative flex items-center justify-center">
+                {isLightsOn ? (
+                  <Sun className="w-4 h-4 text-[#E5C143] animate-spin-slow" />
+                ) : (
+                  <Moon className="w-4 h-4 text-[#F5CE3A] fill-current" />
+                )}
+              </span>
+              <span className="hidden sm:inline">
+                {isLightsOn ? 'Lights on' : 'Lights off'}
+              </span>
+              <span className="sm:hidden">
+                {isLightsOn ? 'Lights on' : 'Lights off'}
+              </span>
+            </motion.button>
+          )}
+
+          <MagneticButton
             onClick={onOpenWhatsApp}
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.97 }}
-            transition={{ duration: 0.15, ease: EASE_PRO }}
-            className="inline-flex items-center px-3 sm:px-5 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            strength={4}
+            className="inline-flex items-center px-3 sm:px-5 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Order on WhatsApp
-          </motion.button>
+          </MagneticButton>
         </div>
       </div>
 
@@ -370,11 +580,14 @@ export function Header({
           {NAV_ITEMS.map((item) => {
             const isActive = activeNavId === item.id;
             return (
-              <button
+              <motion.button
                 key={item.id}
                 type="button"
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.96 }}
+                transition={{ duration: 0.14 }}
                 onClick={() => onSelectNav(item)}
-                className={`relative px-3.5 py-2 text-xs sm:text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`group relative px-3.5 py-2 text-xs sm:text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive
                     ? 'text-[#112A1B] font-bold'
                     : 'text-white/95 hover:text-[#E5C143] font-medium'
@@ -383,25 +596,12 @@ export function Header({
                 {isActive && (
                   <motion.span
                     layoutId="header-active-nav"
-                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                     className="absolute inset-0 bg-[#E5C143] z-0"
                   />
                 )}
                 <span className="relative z-10">{item.label}</span>
-                {item.tag && (
-                  <span
-                    className={`relative z-10 ml-1 text-[11px] font-semibold ${
-                      isActive
-                        ? 'text-[#112A1B]/85'
-                        : item.tagColor === 'red'
-                        ? 'text-[#F87171]'
-                        : 'text-[#E5C143]'
-                    }`}
-                  >
-                    [{item.tag}]
-                  </span>
-                )}
-              </button>
+              </motion.button>
             );
           })}
         </div>

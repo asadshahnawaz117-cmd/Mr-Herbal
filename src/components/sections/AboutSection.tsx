@@ -1,6 +1,12 @@
-import { motion } from 'motion/react';
 import { Leaf, Award, ShieldCheck, HeartHandshake, ArrowRight } from 'lucide-react';
-import { EASE_PRO, RevealBlock, StaggerGrid, StaggerItem } from '../MotionPrimitives';
+import {
+  KineticHeading,
+  MagneticButton,
+  RevealBlock,
+  StaggerGrid,
+  StaggerItem,
+  TiltCard,
+} from '../MotionPrimitives';
 
 interface AboutSectionProps {
   highlightedTargetId?: string | null;
@@ -30,9 +36,11 @@ export function AboutSection({
               <span className="text-xs font-bold uppercase tracking-wider text-[#064E2B]">
                 Heritage of Unani Healing
               </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
-                About Karar Matab · Pure Hikmat
-              </h1>
+              <KineticHeading
+                text="About Karar Matab · Pure Hikmat"
+                as="h1"
+                className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight"
+              />
             </div>
           </div>
 
@@ -42,62 +50,52 @@ export function AboutSection({
 
           <StaggerGrid className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
             <StaggerItem>
-              <motion.div
-                whileHover={{ y: -3 }}
-                transition={{ duration: 0.16, ease: EASE_PRO }}
-                className="h-full p-4 rounded-xl bg-[#FAF4DF]/60 border border-[#E5CE8B] space-y-2"
-              >
-                <Award className="w-6 h-6 text-[#064E2B]" />
-                <h3 className="font-bold text-stone-900 text-sm">100% Pure Botanicals</h3>
-                <p className="text-xs text-stone-600">Sourced directly from certified organic harvesters and mountain growers.</p>
-              </motion.div>
+              <TiltCard maxTilt={8} lift={-5} className="h-full rounded-xl">
+                <div className="h-full p-4 rounded-xl bg-[#FAF4DF]/60 border border-[#E5CE8B] space-y-2">
+                  <Award className="w-6 h-6 text-[#064E2B]" />
+                  <h3 className="font-bold text-stone-900 text-sm">100% Pure Botanicals</h3>
+                  <p className="text-xs text-stone-600">Sourced directly from certified organic harvesters and mountain growers.</p>
+                </div>
+              </TiltCard>
             </StaggerItem>
 
             <StaggerItem>
-              <motion.div
-                whileHover={{ y: -3 }}
-                transition={{ duration: 0.16, ease: EASE_PRO }}
-                className="h-full p-4 rounded-xl bg-[#DCEEE1]/60 border border-[#A5D6B7] space-y-2"
-              >
-                <ShieldCheck className="w-6 h-6 text-[#064E2B]" />
-                <h3 className="font-bold text-stone-900 text-sm">Lab Tested Safety</h3>
-                <p className="text-xs text-stone-600">Every batch undergoes rigorous heavy-metal and purity screening.</p>
-              </motion.div>
+              <TiltCard maxTilt={8} lift={-5} className="h-full rounded-xl">
+                <div className="h-full p-4 rounded-xl bg-[#DCEEE1]/60 border border-[#A5D6B7] space-y-2">
+                  <ShieldCheck className="w-6 h-6 text-[#064E2B]" />
+                  <h3 className="font-bold text-stone-900 text-sm">Lab Tested Safety</h3>
+                  <p className="text-xs text-stone-600">Every batch undergoes rigorous heavy-metal and purity screening.</p>
+                </div>
+              </TiltCard>
             </StaggerItem>
 
             <StaggerItem>
-              <motion.div
-                whileHover={{ y: -3 }}
-                transition={{ duration: 0.16, ease: EASE_PRO }}
-                className="h-full p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-2"
-              >
-                <HeartHandshake className="w-6 h-6 text-[#064E2B]" />
-                <h3 className="font-bold text-stone-900 text-sm">Expert Guidance</h3>
-                <p className="text-xs text-stone-600">Free consultations with qualified Unani Hakeems for personalized remedies.</p>
-              </motion.div>
+              <TiltCard maxTilt={8} lift={-5} className="h-full rounded-xl">
+                <div className="h-full p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
+                  <HeartHandshake className="w-6 h-6 text-[#064E2B]" />
+                  <h3 className="font-bold text-stone-900 text-sm">Expert Guidance</h3>
+                  <p className="text-xs text-stone-600">Free consultations with qualified Unani Hakeems for personalized remedies.</p>
+                </div>
+              </TiltCard>
             </StaggerItem>
           </StaggerGrid>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-4">
-            <motion.button
-              type="button"
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.98 }}
+            <MagneticButton
               onClick={onBrowseRemedies}
+              strength={4}
               className="flex-1 py-3 rounded-xl bg-[#064E2B] hover:bg-[#054424] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <span>Explore Remedies</span>
               <ArrowRight className="w-4 h-4" />
-            </motion.button>
-            <motion.button
-              type="button"
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.98 }}
+            </MagneticButton>
+            <MagneticButton
               onClick={onBookConsult}
+              strength={4}
               className="flex-1 py-3 rounded-xl bg-[#E5C143] hover:bg-[#D4AF31] text-[#112A1B] text-sm font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <span>Book Hakeem Consult</span>
-            </motion.button>
+            </MagneticButton>
           </div>
         </RevealBlock>
       </div>
