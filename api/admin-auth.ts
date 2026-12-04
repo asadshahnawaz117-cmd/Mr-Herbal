@@ -154,6 +154,7 @@ export async function handleAdminSetup(req: ApiReq, res: ApiRes): Promise<void> 
   if (getEnvPassword() || claimedCredential) {
     sendJson(res, 409, {
       ok: false,
+      requiresSetup: false,
       error: 'Admin password already configured. Please unlock using your password.',
     });
     return;

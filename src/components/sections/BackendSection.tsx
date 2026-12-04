@@ -254,7 +254,8 @@ export function BackendSection({
   const [ordersList, setOrdersList] = useState<AdminOrderEntry[]>(() => {
     try {
       const raw = localStorage.getItem('mrherbal_admin_all_orders');
-      return raw ? JSON.parse(raw) : [];
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
@@ -263,7 +264,8 @@ export function BackendSection({
   const [messagesList, setMessagesList] = useState<AdminContactEntry[]>(() => {
     try {
       const raw = localStorage.getItem('mrherbal_admin_messages');
-      return raw ? JSON.parse(raw) : [];
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
@@ -272,7 +274,8 @@ export function BackendSection({
   const [consultsList, setConsultsList] = useState<AdminConsultEntry[]>(() => {
     try {
       const raw = localStorage.getItem('mrherbal_admin_consults');
-      return raw ? JSON.parse(raw) : [];
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
@@ -309,7 +312,7 @@ export function BackendSection({
     setAuthError(null);
     try {
       const endpoint = requiresSetup ? '/api/admin/setup' : '/api/admin/login';
-      const { status, ok, data, isNonJson } = await fetchJsonWithRetry<{
+      let result = await fetchJsonWithRetry<{
         ok?: boolean;
         token?: string;
         requiresSetup?: boolean;
@@ -319,6 +322,30 @@ export function BackendSection({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: cleanPass }),
       });
+
+      // If client was stuck on setup form while server already had a configured password,
+      // switch back to normal login mode and verify the entered password against /api/admin/login.
+      if (
+        requiresSetup &&
+        !result.ok &&
+        !result.isNonJson &&
+        (result.status === 409 || result.data?.requiresSetup === false)
+      ) {
+        setRequiresSetup(false);
+        setConfirmPasswordInput('');
+        result = await fetchJsonWithRetry<{
+          ok?: boolean;
+          token?: string;
+          requiresSetup?: boolean;
+          error?: string;
+        }>('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: cleanPass }),
+        });
+      }
+
+      const { status, ok, data, isNonJson } = result;
 
       if (ok && data?.ok && data.token) {
         setAdminToken(data.token);
@@ -334,8 +361,8 @@ export function BackendSection({
         );
         setShakeCount((c) => c + 1);
       } else {
-        if (data?.requiresSetup) {
-          setRequiresSetup(true);
+        if (typeof data?.requiresSetup === 'boolean') {
+          setRequiresSetup(data.requiresSetup);
         }
         setAuthError(
           data?.error || 'Ghalat Password! Sirf authorized admin hi backend open kar sakta hai.'
@@ -617,10 +644,12 @@ export function BackendSection({
   };
 
   const filteredProducts = useMemo(() => {
+    const q = productSearch.toLowerCase();
     return localProducts.filter((p) => {
-      const matchSearch =
-        p.name.toLowerCase().includes(productSearch.toLowerCase()) ||
-        p.category.toLowerCase().includes(productSearch.toLowerCase());
+      if (!p) return false;
+      const nameStr = typeof p.name === 'string' ? p.name.toLowerCase() : '';
+      const catStr = typeof p.category === 'string' ? p.category.toLowerCase() : '';
+      const matchSearch = nameStr.includes(q) || catStr.includes(q);
       const matchCategory =
         filterCategory === 'all' || p.category === filterCategory;
       return matchSearch && matchCategory;
@@ -767,6 +796,7 @@ export function BackendSection({
     if (isModal) {
       return (
         <motion.div
+          key="backend-lock-overlay"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm"
@@ -1249,6 +1279,20 @@ export function BackendSection({
                 Save Settings
               </button>
             </form>
+
+            <div className="pt-4 border-t border-stone-200">
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-[#064E2B]/20 flex items-start gap-2.5">
+                <Lock className="w-4 h-4 text-[#064E2B] shrink-0 mt-0.5" />
+                <div className="text-xs text-stone-700 leading-relaxed">
+                  <p className="font-bold text-[#064E2B]">Admin Backend Password</p>
+                  <p className="mt-0.5">
+                    Har martaba Backend kholne par ek hi server password manga jata hai. Password tabdeel karne ke liye AI Studio ke{' '}
+                    <span className="font-semibold text-stone-900">Settings &gt; Secrets &gt; ADMIN_PASSWORD</span>{' '}
+                    ko update karein aur app refresh karein.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -1306,7 +1350,7 @@ export function BackendSection({
                           <p className="text-stone-700 line-clamp-2">{ord.itemsSummary}</p>
                         </td>
                         <td className="py-3 px-4 font-bold text-[#064E2B] whitespace-nowrap">
-                          Rs. {ord.totalAmount.toLocaleString()}
+                          Rs. {Number(ord.totalAmount || 0).toLocaleString()}
                         </td>
                         <td className="py-3 px-4">
                           <select
@@ -1744,6 +1788,7 @@ export function BackendSection({
   if (isModal) {
     return (
       <motion.div
+        key="backend-dashboard-overlay"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}

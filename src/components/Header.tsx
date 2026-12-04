@@ -99,7 +99,6 @@ export function Header({
 
   const handleInputChange = (val: string) => {
     onSearchChange(val);
-    setSearchOpen(true);
     const clean = val.trim().toLowerCase();
     if (
       (clean === 'backand' ||
@@ -111,10 +110,15 @@ export function Header({
         clean === 'dashboard') &&
       onOpenBackend
     ) {
+      setSearchOpen(false);
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
       onOpenBackend();
       return;
     }
 
+    setSearchOpen(true);
     onSubmitSearch();
   };
 

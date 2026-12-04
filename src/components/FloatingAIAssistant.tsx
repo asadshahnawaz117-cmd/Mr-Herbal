@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MessageCircle, Sparkles, X, Mic } from 'lucide-react';
+import { X, Mic } from 'lucide-react';
 import { EASE_PRO, SPRING_BOUNCY } from './MotionPrimitives';
 import { KararLeafMark } from './Icons';
 
@@ -113,7 +113,9 @@ export function FloatingAIAssistant({ onOpenVoiceSearch }: FloatingAIAssistantPr
         <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#E5C143] border-2 border-white" />
 
         <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 animate-pulse shrink-0" />
+          <span className="w-9 h-9 rounded-full bg-white/95 border border-[#064E2B]/15 flex items-center justify-center shadow-xs shrink-0">
+            <KararLeafMark className="w-7 h-7" />
+          </span>
           {isExpanded && (
             <motion.span
               initial={{ opacity: 0, width: 0 }}
