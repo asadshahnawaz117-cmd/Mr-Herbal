@@ -19,20 +19,30 @@ interface ClaimedCredential {
 
 let claimedCredential: ClaimedCredential | null = null;
 
-// Server-side HMAC signing secret (derived from ADMIN_SESSION_SECRET or server ADMIN_PASSWORD across isolates)
-const ENV_ADMIN_PASSWORD = (process.env.ADMIN_PASSWORD || '').trim();
-const SESSION_SIGNING_KEY =
-  (process.env.ADMIN_SESSION_SECRET || '').trim() ||
-  (ENV_ADMIN_PASSWORD
-    ? crypto
-        .createHmac('sha256', 'karar-matab-admin-session-v1')
-        .update(ENV_ADMIN_PASSWORD)
-        .digest('hex')
-    : crypto.randomBytes(32).toString('hex'));
+// In-memory random fallback signing secret when env secrets are unset
+const RUNTIME_RANDOM_SECRET = crypto.randomBytes(32).toString('hex');
+
+function getEnvPassword(): string {
+  return (process.env.ADMIN_PASSWORD || '').trim();
+}
+
+function getSessionSigningKey(): string {
+  const explicitSecret = (process.env.ADMIN_SESSION_SECRET || '').trim();
+  if (explicitSecret) return explicitSecret;
+  const envPass = getEnvPassword();
+  if (envPass) {
+    return crypto
+      .createHmac('sha256', 'karar-matab-admin-session-v1')
+      .update(envPass)
+      .digest('hex');
+  }
+  return RUNTIME_RANDOM_SECRET;
+}
 
 const TOKEN_TTL_MS = 15 * 60 * 1000;
 
 function sendJson(res: ApiRes, statusCode: number, data: unknown): void {
+  res.setHeader('Cache-Control', 'no-store');
   if (typeof res.status === 'function' && typeof res.json === 'function') {
     const statusRes = res.status(statusCode);
     if (typeof statusRes.json === 'function') {
@@ -64,10 +74,6 @@ async function readJsonBody(req: ApiReq): Promise<Record<string, unknown>> {
   return JSON.parse(raw) as Record<string, unknown>;
 }
 
-function getEnvPassword(): string {
-  return (process.env.ADMIN_PASSWORD || '').trim();
-}
-
 function mintAdminToken(): string {
   const payload = JSON.stringify({
     role: 'admin',
@@ -76,7 +82,7 @@ function mintAdminToken(): string {
   });
   const encodedPayload = Buffer.from(payload, 'utf8').toString('base64url');
   const signature = crypto
-    .createHmac('sha256', SESSION_SIGNING_KEY)
+    .createHmac('sha256', getSessionSigningKey())
     .update(encodedPayload)
     .digest('base64url');
   return `${encodedPayload}.${signature}`;
@@ -96,7 +102,7 @@ export function verifyAdminBearerToken(req: ApiReq): boolean {
   if (!encodedPayload || !signature) return false;
 
   const expectedSig = crypto
-    .createHmac('sha256', SESSION_SIGNING_KEY)
+    .createHmac('sha256', getSessionSigningKey())
     .update(encodedPayload)
     .digest('base64url');
 

@@ -149,7 +149,11 @@ async function fetchJsonWithRetry<T>(
   let lastError: unknown = null;
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
-      const resp = await fetch(url, init);
+      const resp = await fetch(url, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        ...init,
+      });
       const rawText = await resp.text();
       try {
         const parsed = rawText ? (JSON.parse(rawText) as T) : null;
@@ -324,9 +328,9 @@ export function BackendSection({
         setAuthError(null);
       } else if (isNonJson) {
         setAuthError(
-          status === 404
-            ? 'Backend API route is link par update nahi hai — page refresh karein ya app dubara publish karein.'
-            : 'Server abhi restart ho raha hai — 2 second baad dobara Unlock dabayein.'
+          status === 404 || status === 200
+            ? 'Backend API is link par active nahi ya purana version chal raha hai — page refresh karein (ya Publish/Share link ko update karein).'
+            : `Server se rabta toot gaya (HTTP ${status || 'error'}). Page refresh karke dobara koshish karein.`
         );
         setShakeCount((c) => c + 1);
       } else {
@@ -736,7 +740,7 @@ export function BackendSection({
 
           <button
             type="submit"
-            disabled={authCheckingStatus || authSubmitting}
+            disabled={authSubmitting}
             className="w-full py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
           >
             <ShieldCheck className="w-4 h-4 text-[#E5C143]" />

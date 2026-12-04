@@ -16,6 +16,11 @@ async function startServer() {
   const port = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
 
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   app.use(express.json({ limit: '6mb' }));
 
   app.get('/api/admin/status', async (req, res) => {
@@ -42,6 +47,27 @@ async function startServer() {
     await handleSendOrderEmail(req, res);
   });
 
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ ok: false, error: 'API route not found' });
+  });
+
+  app.use(
+    (
+      err: unknown,
+      req: express.Request,
+      res: express.Response,
+      next: express.NextFunction
+    ) => {
+      if (req.path.startsWith('/api/')) {
+        const message =
+          err instanceof Error ? err.message : 'Unexpected server error';
+        res.status(400).json({ ok: false, error: message });
+        return;
+      }
+      next(err);
+    }
+  );
+
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -55,6 +81,7 @@ async function startServer() {
     app.get('*', (_req, res) => {
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(indexFile);
       } else {
         res.status(404).send('Build output not found');
