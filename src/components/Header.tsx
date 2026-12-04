@@ -10,7 +10,24 @@ import {
 } from '../data/catalog';
 import { KararLeafMark } from './Icons';
 import { EASE_PRO, MagneticButton, ScrollProgressHairline, SPRING_BOUNCY } from './MotionPrimitives';
-import { speakPhrase } from '../lib/speech';
+import { speakPhrase, stopSpeaking } from '../lib/speech';
+
+function primeMicAccessOnClick() {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+      void navigator.mediaDevices
+        .getUserMedia({ audio: true })
+        .then((stream) => {
+          stream.getTracks().forEach((track) => track.stop());
+        })
+        .catch(() => {
+          // Handled cleanly inside VoiceSearchModal with user-visible instructions
+        });
+    }
+  } catch {
+    // ignore
+  }
+}
 
 interface HeaderProps {
   searchQuery: string;
@@ -411,6 +428,8 @@ export function Header({
                 <button
                   type="button"
                   onClick={() => {
+                    stopSpeaking();
+                    primeMicAccessOnClick();
                     if (onOpenVoiceSearch) {
                       onOpenVoiceSearch();
                     } else {
@@ -584,7 +603,11 @@ export function Header({
           {onOpenVoiceSearch && (
             <button
               type="button"
-              onClick={onOpenVoiceSearch}
+              onClick={() => {
+                stopSpeaking();
+                primeMicAccessOnClick();
+                onOpenVoiceSearch();
+              }}
               aria-label="Voice search"
               className="anim-button-cycle absolute right-9 w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer"
             >

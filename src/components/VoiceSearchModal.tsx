@@ -1,196 +1,768 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Mic, Sparkles } from 'lucide-react';
+import {
+  X,
+  Mic,
+  Square,
+  ArrowRight,
+  RotateCcw,
+  Send,
+  Clock,
+  Stethoscope,
+  Volume2,
+  AlertTriangle,
+  Copy,
+  Check,
+  Building2,
+  Loader2,
+} from 'lucide-react';
 import { EASE_PRO, SPRING_BOUNCY } from './MotionPrimitives';
-import { SectionPageId } from '../data/catalog';
+import { ProductItem, SectionPageId, CATALOG_PRODUCTS } from '../data/catalog';
 import { speakPhrase, stopSpeaking } from '../lib/speech';
+import {
+  ASSISTANT_GREETING_SPEECH,
+  ASSISTANT_LANG_CONFIGS,
+  AssistantLanguage,
+  ConversationalTurnResult,
+  detectSpokenLanguage,
+  DispensaryRecommendation,
+  DoctorConsultState,
+  isHelloGreeting,
+  processConversationalTurn,
+} from '../lib/voiceAssistantNlu';
 
 interface VoiceSearchModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSearchQuerySelect: (query: string) => void;
   onNavigatePage?: (pageId: SectionPageId) => void;
+  onSelectProduct?: (product: ProductItem) => void;
+  products?: ProductItem[];
 }
 
-const SAMPLE_REMEDIES = [
-  'Herbal Capsules',
-  'Pure Shilajit',
-  'Amla Powder',
-  'Neem Powder',
-  'Moringa Powder',
-  'Majoon e Ajeeb',
-  'Piles Care',
-  'Pain Relief Oil',
-  'Kalonji Black Seed',
-  'Triphala Tonic',
-];
+interface ChatMessage {
+  id: string;
+  sender: 'assistant' | 'user';
+  text: string;
+}
 
-const VOICE_PAGE_MATCHERS: { keywords: string[]; pageId: SectionPageId; title: string }[] = [
-  { keywords: ['hikmat journal', 'blog', 'article', 'journal'], pageId: 'blog', title: 'Hikmat Journal (Blog)' },
-  { keywords: ['contact', 'rabta', 'helpline', 'support'], pageId: 'contact', title: 'Contact Us' },
-  { keywords: ['about', 'karar matab', 'company'], pageId: 'about', title: 'About Us' },
-  { keywords: ['policy', 'policies', 'terms', 'privacy', 'shipping'], pageId: 'policies', title: 'Our Policies' },
-  { keywords: ['track', 'parcel', 'order status', 'receipt'], pageId: 'track', title: 'Track Order Status' },
-  { keywords: ['basket', 'custom basket', 'pick any 3'], pageId: 'custom-baskets', title: 'Custom Herbal Baskets' },
-  { keywords: ['today deal', "today's deal", 'combo deal'], pageId: 'todays-deals', title: "Today's Deals" },
-  { keywords: ['bundle'], pageId: 'bundle-deals', title: 'Bundle Deals' },
-  { keywords: ['superdeal', 'super deal', '50%'], pageId: 'super-deals', title: 'SuperDeals' },
-  { keywords: ['bulk', 'jari booti', 'bootiyan', 'raw herb'], pageId: 'bulk-herbs', title: 'Bulk Saver Herbs Hub' },
-  { keywords: ['refill', 'buy again', 'monthly'], pageId: 'monthly-refills', title: 'Buy Again / Monthly Refills' },
-  { keywords: ['consult', 'hakeem', 'appointment', 'tabib'], pageId: 'hakeem-consult', title: 'Book Hakeem Consultation' },
-  { keywords: ['categories', 'category', 'health category'], pageId: 'categories', title: 'Shop by Health Category' },
-  { keywords: ['upcoming', 'coming soon'], pageId: 'upcoming', title: 'Upcoming Formulations' },
-  { keywords: ['bestseller', 'bestsellers', 'flash'], pageId: 'bestsellers', title: 'Bestselling Herbal Products' },
-  { keywords: ['home', 'storefront', 'main page'], pageId: 'home', title: 'Home Storefront' },
-];
+const INITIAL_CONSULT_STATE: DoctorConsultState = {
+  symptomKey: null,
+  followUpCount: 0,
+  notes: [],
+};
+
+function getSupportedRecorderMime(): string {
+  if (typeof MediaRecorder === 'undefined') return '';
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg;codecs=opus',
+    'audio/ogg',
+  ];
+  for (const mime of candidates) {
+    if (MediaRecorder.isTypeSupported(mime)) {
+      return mime;
+    }
+  }
+  return '';
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const res = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = res.indexOf(',');
+      resolve(commaIdx >= 0 ? res.slice(commaIdx + 1) : res);
+    };
+    reader.onerror = () => reject(new Error('Could not read recorded audio'));
+    reader.readAsDataURL(blob);
+  });
+}
 
 export function VoiceSearchModal({
   isOpen,
   onClose,
   onSearchQuerySelect,
   onNavigatePage,
+  onSelectProduct,
+  products = CATALOG_PRODUCTS,
 }: VoiceSearchModalProps) {
-  const [listeningState, setListeningState] = useState<'listening' | 'recognized' | 'speaking'>('listening');
-  const [recognizedQuery, setRecognizedQuery] = useState('Herbal Capsules');
+  const [selectedLang, setSelectedLang] = useState<AssistantLanguage>('roman');
+  const [consultState, setConsultState] = useState<DoctorConsultState>(INITIAL_CONSULT_STATE);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [micActive, setMicActive] = useState(false);
+  const [recordingAudioMode, setRecordingAudioMode] = useState(false);
+  const [transcribingAudio, setTranscribingAudio] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const [assistantSpeaking, setAssistantSpeaking] = useState(false);
+  const [liveTranscript, setLiveTranscript] = useState('');
+  const [typedInput, setTypedInput] = useState('');
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [pendingExtraction, setPendingExtraction] = useState<ConversationalTurnResult | null>(null);
+  const [dispensaryCard, setDispensaryCard] = useState<DispensaryRecommendation | null>(null);
+  const [copiedMedicine, setCopiedMedicine] = useState(false);
+  const [countdownSec, setCountdownSec] = useState<number>(4);
+
   const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const meterIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const maxRecordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const speechStartWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const forceRecorderModeRef = useRef(false);
+  const mountedSessionRef = useRef(0);
+  const latestTranscriptRef = useRef('');
+  const lastSpokenAtRef = useRef<number>(0);
+  const preserveSpeechOnCloseRef = useRef(false);
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
-  const processVoiceInput = (rawText: string) => {
-    const text = rawText.toLowerCase().trim();
-
-    // Check if user spoke a page name
-    const matchedPage = VOICE_PAGE_MATCHERS.find((p) =>
-      p.keywords.some((kw) => text.includes(kw))
-    );
-
-    if (matchedPage && onNavigatePage) {
-      setRecognizedQuery(matchedPage.title);
-      setListeningState('recognized');
-      speakPhrase(`Page name is ${matchedPage.title}`, () => {
-        onNavigatePage(matchedPage.pageId);
-        onClose();
-      });
-      return;
-    }
-
-    let finalQuery = rawText;
-    let spokenReply = `Searching for ${rawText}`;
-
-    // Smart Unani intent mapping
-    if (text.includes('oil') || text.includes('tail') || text.includes('roghan')) {
-      finalQuery = 'Oil';
-      spokenReply = 'Yeh lijiye, tamam khalis aur roghani tel samne hain.';
-    } else if (
-      text.includes('davia') ||
-      text.includes('dawa') ||
-      text.includes('remedy') ||
-      text.includes('medicines') ||
-      text.includes('sab') ||
-      text.includes('tamam')
-    ) {
-      finalQuery = '';
-      spokenReply = 'Yeh lijiye, Karar Matab ki tamam classical dawaiyan hazir hain.';
-    } else if (
-      text.includes('piles') ||
-      text.includes('bawaseer') ||
-      text.includes('pet') ||
-      text.includes('gas') ||
-      text.includes('qabz') ||
-      text.includes('constipation')
-    ) {
-      finalQuery = 'Piles & Gut Care';
-      spokenReply = 'Meda aur bawaseer ke ilaaj ke liye yeh davi behtarin hai.';
-    } else if (
-      text.includes('pain') ||
-      text.includes('dard') ||
-      text.includes('joint') ||
-      text.includes('knee') ||
-      text.includes('ghutna')
-    ) {
-      finalQuery = 'Joint & Pain Relief';
-      spokenReply = 'Joron aur ghotnon ke dard ke liye yeh roghan aur davi istimal karein.';
-    } else if (
-      text.includes('stamina') ||
-      text.includes('taqat') ||
-      text.includes('mardana') ||
-      text.includes('weakness')
-    ) {
-      finalQuery = "Men's Vitality";
-      spokenReply = 'Jismani aur quwat ke liye yeh majoon sab se behtarin hai.';
-    }
-
-    setRecognizedQuery(finalQuery || 'All Remedies');
-    setListeningState('recognized');
-    speakPhrase(spokenReply, () => {
-      onSearchQuerySelect(finalQuery);
-      onClose();
-    });
-  };
+  const selectedLangRef = useRef(selectedLang);
+  const consultStateRef = useRef(consultState);
 
   useEffect(() => {
-    if (!isOpen) {
-      stopSpeaking();
-      try {
-        if (recognitionRef.current) {
-          recognitionRef.current.stop();
-        }
-      } catch {
-        // ignore
+    selectedLangRef.current = selectedLang;
+  }, [selectedLang]);
+
+  useEffect(() => {
+    consultStateRef.current = consultState;
+  }, [consultState]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, liveTranscript, pendingExtraction, dispensaryCard]);
+
+  const appendMessage = (sender: 'assistant' | 'user', text: string) => {
+    setMessages((prev) => [
+      ...prev,
+      { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, sender, text },
+    ]);
+  };
+
+  const clearCountdownTimers = () => {
+    if (autoSearchTimerRef.current) {
+      clearTimeout(autoSearchTimerRef.current);
+      autoSearchTimerRef.current = null;
+    }
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+  };
+
+  const stopAudioRecorderHardware = () => {
+    if (meterIntervalRef.current) {
+      clearInterval(meterIntervalRef.current);
+      meterIntervalRef.current = null;
+    }
+    if (maxRecordTimerRef.current) {
+      clearTimeout(maxRecordTimerRef.current);
+      maxRecordTimerRef.current = null;
+    }
+    try {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
       }
+    } catch {
+      // ignore stop errors
+    }
+    mediaRecorderRef.current = null;
+
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+    if (audioContextRef.current) {
+      void audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
+    }
+    setRecordingAudioMode(false);
+    setMicLevel(0);
+  };
+
+  const clearMicAndTimers = () => {
+    if (pauseTimerRef.current) {
+      clearTimeout(pauseTimerRef.current);
+      pauseTimerRef.current = null;
+    }
+    if (speechStartWatchdogRef.current) {
+      clearTimeout(speechStartWatchdogRef.current);
+      speechStartWatchdogRef.current = null;
+    }
+    clearCountdownTimers();
+    try {
+      if (recognitionRef.current) {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+        recognitionRef.current = null;
+      }
+    } catch {
+      // ignore stop errors
+    }
+    stopAudioRecorderHardware();
+    setMicActive(false);
+  };
+
+  const applyExtractedResult = (result: ConversationalTurnResult, keepSpeaking = false) => {
+    preserveSpeechOnCloseRef.current = keepSpeaking;
+    if (!keepSpeaking) {
+      stopSpeaking();
+    }
+    clearMicAndTimers();
+    if (result.matchedPage && onNavigatePage) {
+      onNavigatePage(result.matchedPage.pageId);
+      onClose();
+      return;
+    }
+    onSearchQuerySelect(result.finalQuery);
+    onClose();
+  };
+
+  const speakAndThenListen = (
+    spokenText: string,
+    ttsLang: string,
+    recogLang: string,
+    sessionId: number
+  ) => {
+    if (sessionId !== mountedSessionRef.current) return;
+    clearMicAndTimers();
+    setAssistantSpeaking(true);
+    speakPhrase(
+      spokenText,
+      () => {
+        if (sessionId !== mountedSessionRef.current) return;
+        setAssistantSpeaking(false);
+        startListening(recogLang, sessionId);
+      },
+      ttsLang
+    );
+  };
+
+  const handleUserUtterance = (
+    rawText: string,
+    sessionId: number,
+    spokenEndedAt: number
+  ) => {
+    if (sessionId !== mountedSessionRef.current) return;
+    const clean = rawText.trim();
+    if (!clean) return;
+
+    clearMicAndTimers();
+    stopSpeaking();
+    setAssistantSpeaking(false);
+    setLiveTranscript('');
+    latestTranscriptRef.current = '';
+    setStatusNotice(null);
+    setCopiedMedicine(false);
+    appendMessage('user', clean);
+
+    const detected = detectSpokenLanguage(clean);
+    const activeLang = detected || selectedLangRef.current;
+    if (detected && detected !== selectedLangRef.current) {
+      setSelectedLang(detected);
+      selectedLangRef.current = detected;
+    }
+
+    // Direct extraction or safety consultation without language prompt
+    const cfg = ASSISTANT_LANG_CONFIGS[activeLang];
+    const turn = processConversationalTurn(
+      clean,
+      activeLang,
+      consultStateRef.current,
+      products
+    );
+
+    setConsultState(turn.updatedConsultState);
+    consultStateRef.current = turn.updatedConsultState;
+    appendMessage('assistant', turn.assistantReplyText);
+
+    if (turn.action === 'reply_greeting' || turn.action === 'ask_doctor_followup') {
+      setPendingExtraction(null);
+      setDispensaryCard(null);
+      speakAndThenListen(
+        turn.assistantReplySpeech,
+        cfg.ttsLang,
+        cfg.recogLang,
+        sessionId
+      );
       return;
     }
 
-    setListeningState('listening');
-    const randomRemedy = SAMPLE_REMEDIES[Math.floor(Math.random() * SAMPLE_REMEDIES.length)];
-    setRecognizedQuery(randomRemedy);
+    // 3. Emergency or Dispensary Referral
+    if (turn.action === 'dispensary_referral' && turn.dispensaryRecommendation) {
+      setPendingExtraction(null);
+      setDispensaryCard(turn.dispensaryRecommendation);
+      speakAndThenListen(
+        turn.assistantReplySpeech,
+        cfg.ttsLang,
+        cfg.recogLang,
+        sessionId
+      );
+      return;
+    }
 
-    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-    const triggerFallback = () => {
-      fallbackTimer = setTimeout(() => {
-        processVoiceInput(randomRemedy);
-      }, 2400);
-    };
+    // 4. Verified Store Remedy / Direct Product / Page -> 4s countdown
+    setDispensaryCard(null);
+    setPendingExtraction(turn);
+    const elapsed = Date.now() - spokenEndedAt;
+    const remainingMs = Math.max(2500, 4000 - elapsed);
+    setCountdownSec(Math.max(1, Math.ceil(remainingMs / 1000)));
+
+    const targetEnd = Date.now() + remainingMs;
+    countdownIntervalRef.current = setInterval(() => {
+      if (sessionId !== mountedSessionRef.current) return;
+      const left = Math.max(0, Math.ceil((targetEnd - Date.now()) / 1000));
+      setCountdownSec(left);
+    }, 250);
+
+    autoSearchTimerRef.current = setTimeout(() => {
+      if (sessionId !== mountedSessionRef.current) return;
+      applyExtractedResult(turn, true);
+    }, remainingMs);
+
+    setAssistantSpeaking(true);
+    speakPhrase(
+      turn.assistantReplySpeech,
+      () => {
+        if (sessionId === mountedSessionRef.current) {
+          setAssistantSpeaking(false);
+        }
+      },
+      cfg.ttsLang
+    );
+  };
+
+  // Universal Computer + Mobile Audio Recorder Engine (used when SpeechRecognition fails on desktop or isn't supported)
+  const startMediaRecorderCapture = async (recogLang: string, sessionId: number) => {
+    if (sessionId !== mountedSessionRef.current) return;
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setMicActive(false);
+      setRecordingAudioMode(false);
+      setStatusNotice(
+        'Is browser mein mic capture available nahi — neeche likh kar search ya baat karein.'
+      );
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+
+      if (sessionId !== mountedSessionRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
+      mediaStreamRef.current = stream;
+      const mimeType = getSupportedRecorderMime();
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      const chunks: BlobPart[] = [];
+      let hasSentData = false;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          chunks.push(ev.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        if (hasSentData || sessionId !== mountedSessionRef.current) return;
+        hasSentData = true;
+        stopAudioRecorderHardware();
+        setMicActive(false);
+
+        const actualMime = recorder.mimeType || mimeType || 'audio/webm';
+        const blob = new Blob(chunks, { type: actualMime });
+        if (blob.size < 800) {
+          setStatusNotice(ASSISTANT_LANG_CONFIGS[selectedLangRef.current].noSpeechRetryText);
+          return;
+        }
+
+        setTranscribingAudio(true);
+        setStatusNotice(null);
+        try {
+          const base64Audio = await blobToBase64(blob);
+          const resp = await fetch('/api/voice-transcribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              audioBase64: base64Audio,
+              mimeType: actualMime,
+              langHint: recogLang,
+            }),
+          });
+          const data = (await resp.json()) as {
+            ok?: boolean;
+            configured?: boolean;
+            transcript?: string;
+            error?: string;
+          };
+
+          if (sessionId !== mountedSessionRef.current) return;
+
+          if (resp.ok && data.ok && data.transcript?.trim()) {
+            handleUserUtterance(data.transcript.trim(), sessionId, Date.now());
+          } else if (data.configured === false) {
+            setStatusNotice(
+              'Computer mic se awaaz record hui, lekin is browser mein speech engine blocked hai. Chrome/Edge mein mic Allow karein ya neeche likh kar search karein.'
+            );
+          } else {
+            setStatusNotice(
+              data.error || ASSISTANT_LANG_CONFIGS[selectedLangRef.current].noSpeechRetryText
+            );
+          }
+        } catch {
+          if (sessionId === mountedSessionRef.current) {
+            setStatusNotice(ASSISTANT_LANG_CONFIGS[selectedLangRef.current].noSpeechRetryText);
+          }
+        } finally {
+          if (sessionId === mountedSessionRef.current) {
+            setTranscribingAudio(false);
+          }
+        }
+      };
+
+      // Live RMS audio level & automatic 1.8s silence stop
+      try {
+        const AudioCtx =
+          window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          audioContextRef.current = ctx;
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          source.connect(analyser);
+
+          const dataArr = new Uint8Array(analyser.fftSize);
+          let heardVoice = false;
+          let lastVoiceAt = Date.now();
+          const startedAt = Date.now();
+
+          meterIntervalRef.current = setInterval(() => {
+            if (sessionId !== mountedSessionRef.current) return;
+            analyser.getByteTimeDomainData(dataArr);
+            let sumSquares = 0;
+            for (let i = 0; i < dataArr.length; i += 1) {
+              const norm = (dataArr[i] - 128) / 128;
+              sumSquares += norm * norm;
+            }
+            const rms = Math.sqrt(sumSquares / dataArr.length);
+            setMicLevel(Math.min(1, rms * 6));
+
+            if (rms > 0.025) {
+              heardVoice = true;
+              lastVoiceAt = Date.now();
+            } else if (heardVoice && Date.now() - lastVoiceAt > 1800) {
+              if (recorder.state === 'recording') {
+                recorder.stop();
+              }
+            } else if (!heardVoice && Date.now() - startedAt > 7500) {
+              if (recorder.state === 'recording') {
+                recorder.stop();
+              }
+            }
+          }, 90);
+        }
+      } catch {
+        // Level meter optional; max timeout below handles stop cleanly
+      }
+
+      mediaRecorderRef.current = recorder;
+      recorder.start(250);
+      setRecordingAudioMode(true);
+      setMicActive(true);
+      setStatusNotice(null);
+
+      maxRecordTimerRef.current = setTimeout(() => {
+        if (recorder.state === 'recording') {
+          recorder.stop();
+        }
+      }, 12000);
+    } catch (err: any) {
+      setMicActive(false);
+      setRecordingAudioMode(false);
+      const errName = String(err?.name || '');
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setStatusNotice(
+          'Browser mein Mic ki ijazat (Allow Microphone) band hai. Address bar mein lock icon par click karke Mic Allow karein ya neeche likh kar baat karein.'
+        );
+      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        setStatusNotice(
+          'Computer ya device par koi microphone connected nahi mila — neeche likh kar search karein.'
+        );
+      } else {
+        setStatusNotice(ASSISTANT_LANG_CONFIGS[selectedLangRef.current].noSpeechRetryText);
+      }
+    }
+  };
+
+  const startListening = (recogLang: string, sessionId: number) => {
+    if (sessionId !== mountedSessionRef.current) return;
+
+    if (pauseTimerRef.current) {
+      clearTimeout(pauseTimerRef.current);
+      pauseTimerRef.current = null;
+    }
+    if (speechStartWatchdogRef.current) {
+      clearTimeout(speechStartWatchdogRef.current);
+      speechStartWatchdogRef.current = null;
+    }
+    try {
+      if (recognitionRef.current) {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+        recognitionRef.current = null;
+      }
+    } catch {
+      // ignore
+    }
+    stopAudioRecorderHardware();
 
     const SpeechRecognitionAPI =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
-    if (SpeechRecognitionAPI) {
-      try {
-        const recognition = new SpeechRecognitionAPI();
-        recognition.lang = 'en-US';
-        recognition.interimResults = false;
-        recognition.maxAlternatives = 1;
-
-        recognition.onresult = (event: any) => {
-          const transcript = event.results?.[0]?.[0]?.transcript;
-          if (transcript) {
-            processVoiceInput(transcript);
-          }
-        };
-
-        recognition.onerror = () => {
-          triggerFallback();
-        };
-
-        recognitionRef.current = recognition;
-        recognition.start();
-      } catch {
-        triggerFallback();
-      }
-    } else {
-      triggerFallback();
+    // Firefox / Safari desktop without SpeechRecognition, or after desktop 'network' error -> Direct MediaRecorder engine
+    if (!SpeechRecognitionAPI || forceRecorderModeRef.current) {
+      void startMediaRecorderCapture(recogLang, sessionId);
+      return;
     }
 
-    return () => {
-      if (fallbackTimer) clearTimeout(fallbackTimer);
-      try {
-        if (recognitionRef.current) {
-          recognitionRef.current.stop();
+    try {
+      const recognition = new SpeechRecognitionAPI();
+      recognition.lang = recogLang;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 3;
+
+      latestTranscriptRef.current = '';
+      setLiveTranscript('');
+
+      let recognitionStarted = false;
+      speechStartWatchdogRef.current = setTimeout(() => {
+        if (!recognitionStarted && sessionId === mountedSessionRef.current) {
+          forceRecorderModeRef.current = true;
+          try {
+            recognition.onresult = null;
+            recognition.onerror = null;
+            recognition.onend = null;
+            recognition.stop();
+          } catch {
+            // ignore
+          }
+          void startMediaRecorderCapture(recogLang, sessionId);
         }
-      } catch {
-        // ignore
+      }, 1800);
+
+      recognition.onstart = () => {
+        recognitionStarted = true;
+        if (speechStartWatchdogRef.current) {
+          clearTimeout(speechStartWatchdogRef.current);
+          speechStartWatchdogRef.current = null;
+        }
+        if (sessionId === mountedSessionRef.current) {
+          setMicActive(true);
+          setStatusNotice(null);
+        }
+      };
+
+      recognition.onresult = (event: any) => {
+        if (sessionId !== mountedSessionRef.current) return;
+        let combined = '';
+        let hasFinal = false;
+        for (let i = 0; i < event.results.length; i += 1) {
+          const res = event.results[i];
+          combined += (combined ? ' ' : '') + (res[0]?.transcript || '');
+          if (res.isFinal) hasFinal = true;
+        }
+        const trimmed = combined.trim();
+        if (!trimmed) return;
+
+        latestTranscriptRef.current = trimmed;
+        lastSpokenAtRef.current = Date.now();
+        setLiveTranscript(trimmed);
+
+        if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
+        const settleDelay = hasFinal ? 850 : 1450;
+        const spokenAt = lastSpokenAtRef.current;
+        pauseTimerRef.current = setTimeout(() => {
+          handleUserUtterance(latestTranscriptRef.current, sessionId, spokenAt);
+        }, settleDelay);
+      };
+
+      recognition.onerror = (evt: any) => {
+        if (speechStartWatchdogRef.current) {
+          clearTimeout(speechStartWatchdogRef.current);
+          speechStartWatchdogRef.current = null;
+        }
+        if (sessionId !== mountedSessionRef.current) return;
+        setMicActive(false);
+
+        if (latestTranscriptRef.current.trim()) {
+          handleUserUtterance(
+            latestTranscriptRef.current,
+            sessionId,
+            lastSpokenAtRef.current || Date.now()
+          );
+          return;
+        }
+
+        const code = String(evt?.error || '');
+        if (code === 'language-not-supported' && recogLang !== 'en-US') {
+          recognition.onend = null;
+          startListening('en-US', sessionId);
+          return;
+        }
+        if (code === 'network' || code === 'service-not-allowed' || code === 'audio-capture') {
+          // Common on desktop Chrome inside iframes / corporate networks -> switch to MediaRecorder capture
+          forceRecorderModeRef.current = true;
+          recognition.onend = null;
+          void startMediaRecorderCapture(recogLang, sessionId);
+          return;
+        }
+
+        if (code === 'not-allowed') {
+          setStatusNotice(
+            'Mic ki ijazat (Allow Microphone) on karein — browser address bar mein mic icon check karein ya neeche likh kar baat karein.'
+          );
+        } else {
+          setStatusNotice(ASSISTANT_LANG_CONFIGS[selectedLangRef.current].noSpeechRetryText);
+        }
+      };
+
+      recognition.onend = () => {
+        if (speechStartWatchdogRef.current) {
+          clearTimeout(speechStartWatchdogRef.current);
+          speechStartWatchdogRef.current = null;
+        }
+        if (sessionId !== mountedSessionRef.current) return;
+        setMicActive(false);
+        if (latestTranscriptRef.current.trim()) {
+          handleUserUtterance(
+            latestTranscriptRef.current,
+            sessionId,
+            lastSpokenAtRef.current || Date.now()
+          );
+        }
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      forceRecorderModeRef.current = true;
+      void startMediaRecorderCapture(recogLang, sessionId);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      mountedSessionRef.current += 1;
+      if (!preserveSpeechOnCloseRef.current) {
+        stopSpeaking();
       }
+      preserveSpeechOnCloseRef.current = false;
+      clearMicAndTimers();
+      return;
+    }
+
+    preserveSpeechOnCloseRef.current = false;
+    forceRecorderModeRef.current = false;
+    const sessionId = ++mountedSessionRef.current;
+    setSelectedLang('roman');
+    selectedLangRef.current = 'roman';
+    setConsultState(INITIAL_CONSULT_STATE);
+    consultStateRef.current = INITIAL_CONSULT_STATE;
+    setPendingExtraction(null);
+    setDispensaryCard(null);
+    setCopiedMedicine(false);
+    setCountdownSec(4);
+    setLiveTranscript('');
+    setTypedInput('');
+    setStatusNotice(null);
+    setTranscribingAudio(false);
+
+    setMessages([
+      {
+        id: 'init-greet',
+        sender: 'assistant',
+        text: 'Bolen! Jis dawai, oil, jari booti, page ya maslay ka bolein ge wo foran samne nikaal doon ga.',
+      },
+    ]);
+
+    // Start listening immediately when Mic opens — zero waiting on language questions
+    startListening('ur-PK', sessionId);
+
+    return () => {
+      mountedSessionRef.current += 1;
+      if (!preserveSpeechOnCloseRef.current) {
+        stopSpeaking();
+      }
+      clearMicAndTimers();
     };
   }, [isOpen]);
+
+  const langCfg = ASSISTANT_LANG_CONFIGS[selectedLang];
+
+  const handleTypedSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const clean = typedInput.trim();
+    if (!clean) return;
+    setTypedInput('');
+    handleUserUtterance(clean, mountedSessionRef.current, Date.now());
+  };
+
+  const handleKeepTalkingWithDoctor = () => {
+    clearCountdownTimers();
+    stopSpeaking();
+    setPendingExtraction(null);
+    setDispensaryCard(null);
+    setConsultState({ symptomKey: null, followUpCount: 0, notes: [] });
+    consultStateRef.current = { symptomKey: null, followUpCount: 0, notes: [] };
+    setAssistantSpeaking(false);
+    startListening('ur-PK', mountedSessionRef.current);
+  };
+
+  const handleCopyMedicineName = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMedicine(true);
+      setTimeout(() => setCopiedMedicine(false), 2000);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
+  const handleMicOrbClick = () => {
+    if (recordingAudioMode && mediaRecorderRef.current?.state === 'recording') {
+      mediaRecorderRef.current.stop();
+      return;
+    }
+    stopSpeaking();
+    setAssistantSpeaking(false);
+    clearCountdownTimers();
+    setPendingExtraction(null);
+    setStatusNotice(null);
+    startListening('ur-PK', mountedSessionRef.current);
+  };
 
   return (
     <AnimatePresence>
@@ -205,89 +777,336 @@ export function VoiceSearchModal({
           />
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.82, y: 30 }}
+            initial={{ opacity: 0, scale: 0.88, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.82, y: 30 }}
-            transition={{ duration: 0.35, ease: EASE_PRO }}
-            className="relative w-full max-w-[380px] rounded-3xl bg-gradient-to-b from-[#14261B] via-[#0A1810] to-[#040D07] text-white border-2 border-[#E5C143]/40 shadow-[0_25px_70px_rgba(0,0,0,0.85)] p-7 flex flex-col items-center select-none z-10"
+            exit={{ opacity: 0, scale: 0.88, y: 20 }}
+            transition={{ duration: 0.28, ease: EASE_PRO }}
+            className="relative w-full max-w-[460px] max-h-[90vh] flex flex-col rounded-3xl bg-gradient-to-b from-[#14261B] via-[#0A1810] to-[#040D07] text-white border-2 border-[#E5C143]/45 shadow-[0_25px_70px_rgba(0,0,0,0.85)] p-5 select-none z-10"
           >
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.15, rotate: 90 }}
-              whileTap={{ scale: 0.9 }}
-              transition={SPRING_BOUNCY}
-              onClick={onClose}
-              className="anim-button-cycle absolute top-4 right-4 w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </motion.button>
+            {/* Header + Close */}
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-full bg-[#064E2B] border border-[#E5C143] flex items-center justify-center text-[#F5CE3A]">
+                  <Stethoscope className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <div className="text-xs font-extrabold text-[#F5CE3A] uppercase tracking-wider">
+                    Karar Matab Hakeem &amp; Triage
+                  </div>
+                  <div className="text-[11px] text-emerald-200/80">
+                    Bolen — Dawai, Oil, Herb ya Bimari Foran Search Karein
+                  </div>
+                </div>
+              </div>
 
-            <div className="relative my-6 flex items-center justify-center">
-              <motion.div
-                animate={{ scale: [1, 1.28, 1], opacity: [0.25, 0.65, 0.25] }}
-                transition={{ repeat: Infinity, duration: 2.2, ease: 'easeInOut' }}
-                className="absolute w-36 h-36 rounded-full bg-[#E5C143]/20 blur-xl pointer-events-none"
-              />
-              <motion.div
-                animate={{ scale: [1.1, 1, 1.1], rotate: [0, 180, 360] }}
-                transition={{ repeat: Infinity, duration: 10, ease: 'linear' }}
-                className="absolute w-28 h-28 rounded-full border border-dashed border-[#E5C143]/60 pointer-events-none"
-              />
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.12, rotate: 90 }}
+                whileTap={{ scale: 0.9 }}
+                transition={SPRING_BOUNCY}
+                onClick={onClose}
+                aria-label="Close voice assistant"
+                className="anim-button-cycle w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </motion.button>
+            </div>
 
-              <div className="relative w-24 h-24 rounded-full bg-gradient-to-br from-[#064E2B] via-[#0D7340] to-[#128C4B] shadow-[0_0_40px_rgba(229,193,67,0.5)] border-2 border-[#E5C143] flex items-center justify-center">
-                <Mic className="w-10 h-10 text-[#E5C143] animate-pulse" />
+            {/* Voice Orb & Status */}
+            <div className="flex items-center gap-3.5 py-3 px-1">
+              <div className="relative shrink-0 flex items-center justify-center">
+                <motion.div
+                  animate={{
+                    scale: micActive || assistantSpeaking ? [1, 1.28, 1] : [1, 1.08, 1],
+                    opacity: micActive || assistantSpeaking ? [0.35, 0.75, 0.35] : [0.2, 0.35, 0.2],
+                  }}
+                  transition={{ repeat: Infinity, duration: 1.4, ease: 'easeInOut' }}
+                  className="absolute w-16 h-16 rounded-full bg-[#E5C143]/25 blur-md pointer-events-none"
+                />
+                <button
+                  type="button"
+                  disabled={transcribingAudio}
+                  onClick={handleMicOrbClick}
+                  aria-label={recordingAudioMode ? 'Stop and search voice' : 'Tap mic to speak'}
+                  className="relative w-14 h-14 rounded-full bg-gradient-to-br from-[#064E2B] via-[#0D7340] to-[#128C4B] border-2 border-[#E5C143] shadow-[0_0_24px_rgba(229,193,67,0.45)] flex items-center justify-center cursor-pointer hover:scale-105 transition-transform disabled:opacity-60"
+                >
+                  {transcribingAudio ? (
+                    <Loader2 className="w-6 h-6 text-[#F5CE3A] animate-spin" />
+                  ) : assistantSpeaking ? (
+                    <Volume2 className="w-6 h-6 text-[#F5CE3A] animate-pulse" />
+                  ) : recordingAudioMode ? (
+                    <Square className="w-5 h-5 text-[#F5CE3A] fill-[#F5CE3A] animate-pulse" />
+                  ) : (
+                    <Mic className={`w-6 h-6 text-[#E5C143] ${micActive ? 'animate-pulse' : ''}`} />
+                  )}
+                </button>
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-[#F5CE3A]">
+                  {transcribingAudio
+                    ? 'Awaaz samajh kar search kar raha hoon...'
+                    : assistantSpeaking
+                    ? 'Doctor bol raha hai — foran bolne ke liye Mic dabayein'
+                    : recordingAudioMode
+                    ? 'Computer/Mobile Mic sun raha hai — bol kar Mic dabayein'
+                    : micActive
+                    ? 'Sun raha hoon — aaram se bolen...'
+                    : 'Mic dabaa kar bolen'}
+                </div>
+                <div className="flex items-center gap-1 h-4 mt-1">
+                  {[...Array(8)].map((_, i) => (
+                    <motion.div
+                      key={i}
+                      animate={{
+                        height: recordingAudioMode
+                          ? Math.max(4, Math.min(18, 4 + micLevel * (10 + (i % 4) * 3)))
+                          : micActive || assistantSpeaking
+                          ? [4, 14 + (i % 3) * 4, 5]
+                          : [4, 6, 4],
+                      }}
+                      transition={
+                        recordingAudioMode
+                          ? { duration: 0.08 }
+                          : {
+                              repeat: Infinity,
+                              duration: 0.42 + (i % 3) * 0.12,
+                              ease: 'easeInOut',
+                            }
+                      }
+                      className="w-1 rounded-full bg-gradient-to-t from-[#E5C143] to-emerald-300"
+                    />
+                  ))}
+                </div>
               </div>
             </div>
 
-            <div className="text-[11px] font-bold uppercase tracking-widest text-[#E5C143] mb-1">
-              Smart Voice AI & Remedy Finder
-            </div>
-
-            <h3 className="text-xl font-extrabold text-white text-center mb-2 font-serif">
-              {listeningState === 'listening'
-                ? 'Listening to your voice...'
-                : `Found: "${recognizedQuery || 'All Remedies'}"`}
-            </h3>
-
-            <div className="w-full bg-white/10 rounded-xl px-4 py-3 border border-white/10 text-center mb-6 backdrop-blur-xs">
-              <p className="text-xs text-emerald-200 font-medium">
-                {listeningState === 'listening'
-                  ? 'Say "oil", "davia", a page name (like "Blog"), or your pain...'
-                  : `Hakeem Voice Match: "${recognizedQuery || 'All Remedies'}"`}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-1.5 h-8 mb-4">
-              {[...Array(9)].map((_, i) => (
-                <motion.div
-                  key={i}
-                  animate={{
-                    height: listeningState === 'listening' ? [8, 28 + (i % 5) * 6, 10] : [14, 20, 14],
-                  }}
-                  transition={{
-                    repeat: Infinity,
-                    duration: 0.45 + (i % 3) * 0.15,
-                    ease: 'easeInOut',
-                  }}
-                  className="w-1.5 rounded-full bg-gradient-to-t from-[#E5C143] to-emerald-300"
-                />
+            {/* Live Two-Way Conversation & Dispensary Slip */}
+            <div className="flex-1 min-h-[170px] max-h-[300px] overflow-y-auto space-y-2.5 pr-1 py-2">
+              {messages.map((msg) => (
+                <div
+                  key={msg.id}
+                  className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+                  <div
+                    className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed select-text ${
+                      msg.sender === 'assistant'
+                        ? 'bg-[#064E2B]/85 border border-[#E5C143]/40 text-white rounded-tl-xs'
+                        : 'bg-[#E5C143] text-[#112A1B] font-semibold rounded-tr-xs'
+                    }`}
+                  >
+                    {msg.text}
+                  </div>
+                </div>
               ))}
+
+              {liveTranscript && (
+                <div className="flex justify-end">
+                  <div className="max-w-[88%] rounded-2xl rounded-tr-xs px-3.5 py-2 text-xs bg-[#E5C143]/70 text-[#112A1B] font-semibold italic">
+                    {liveTranscript}...
+                  </div>
+                </div>
+              )}
+
+              {/* Non-Store Dispensary / Emergency Referral Card */}
+              {dispensaryCard && (
+                <div
+                  className={`rounded-2xl p-3.5 border-2 space-y-2.5 select-text ${
+                    dispensaryCard.isEmergency
+                      ? 'bg-red-950/90 border-red-400 text-white'
+                      : 'bg-amber-950/75 border-[#E5C143] text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    {dispensaryCard.isEmergency ? (
+                      <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
+                    ) : (
+                      <Building2 className="w-5 h-5 text-[#F5CE3A] shrink-0" />
+                    )}
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#F5CE3A]">
+                      {dispensaryCard.isEmergency
+                        ? 'Emergency Medical Warning'
+                        : 'Store Mein Nahi Hai — Nearby Dispensary Parchi'}
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] text-amber-100 leading-snug">
+                    {dispensaryCard.dispensaryNote}
+                  </p>
+
+                  <div className="bg-black/45 rounded-xl p-2.5 border border-white/15 space-y-1">
+                    <div className="text-[10px] uppercase tracking-wider text-emerald-300 font-bold">
+                      Dawai / Checkup ka Naam:
+                    </div>
+                    <div className="text-base font-extrabold text-[#F5CE3A]">
+                      {dispensaryCard.medicineName}
+                    </div>
+                    <div className="text-[10px] uppercase tracking-wider text-emerald-300 font-bold pt-1">
+                      Spelling (Likh Lein / Dikhayein):
+                    </div>
+                    <div className="font-mono text-xs font-bold tracking-widest text-white bg-white/10 rounded-lg px-2.5 py-1.5 break-words">
+                      {dispensaryCard.spelledOut}
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-white/95 space-y-1">
+                    <div>
+                      <strong className="text-[#F5CE3A]">Maqsad:</strong> {dispensaryCard.purpose}
+                    </div>
+                    <div>
+                      <strong className="text-[#F5CE3A]">Tareeqa:</strong> {dispensaryCard.dosageNote}
+                    </div>
+                    <div className="text-amber-200 font-semibold">
+                      <strong>Safety Check:</strong> {dispensaryCard.safetyWarning}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {!dispensaryCard.isEmergency && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyMedicineName(dispensaryCard.medicineName)}
+                          className="anim-button-cycle px-3 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer flex items-center gap-1"
+                        >
+                          {copiedMedicine ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy Name</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            speakPhrase(
+                              `Medicine name is ${dispensaryCard.medicineName}. Spelling: ${dispensaryCard.spelledOut.replace(
+                                /-/g,
+                                ', '
+                              )}`,
+                              undefined,
+                              'en-US'
+                            )
+                          }
+                          className="anim-button-cycle px-3 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer flex items-center gap-1"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                          <span>Spell Dobara Sunein</span>
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleKeepTalkingWithDoctor}
+                      className="anim-button-cycle px-3 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer flex items-center gap-1"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Aur Sawal Poochein</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Verified Karar Matab Herbal Recommendation */}
+              {pendingExtraction && (
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-center gap-2 px-3 py-1.5 rounded-full bg-[#E5C143]/20 border border-[#E5C143]/50 text-[#F5CE3A] text-xs font-extrabold">
+                    <Clock className="w-3.5 h-3.5 animate-spin" />
+                    <span>
+                      {countdownSec > 0
+                        ? `${countdownSec}s baad samne search ho raha hai...`
+                        : 'Samne nikaal raha hoon...'}
+                    </span>
+                  </div>
+
+                  {pendingExtraction.matchedProducts.length > 0 && (
+                    <div className="space-y-1.5">
+                      {pendingExtraction.matchedProducts.map((prod) => (
+                        <button
+                          key={prod.id}
+                          type="button"
+                          onClick={() => {
+                            stopSpeaking();
+                            clearMicAndTimers();
+                            if (onSelectProduct) {
+                              onSelectProduct(prod);
+                              onClose();
+                            } else {
+                              applyExtractedResult(pendingExtraction);
+                            }
+                          }}
+                          className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-left transition-colors cursor-pointer"
+                        >
+                          <img
+                            src={prod.image}
+                            alt={prod.name}
+                            referrerPolicy="no-referrer"
+                            className="w-9 h-9 rounded-lg object-contain bg-white p-0.5 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold text-white truncate">{prod.name}</div>
+                            <div className="text-[10px] text-emerald-200 truncate">{prod.category}</div>
+                          </div>
+                          <div className="text-xs font-extrabold text-[#F5CE3A] shrink-0">
+                            Rs. {prod.price.toLocaleString()}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => applyExtractedResult(pendingExtraction)}
+                      className="anim-button-cycle flex-1 py-2 px-3 rounded-xl border text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <span>{langCfg.showNowLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleKeepTalkingWithDoctor}
+                      className="anim-button-cycle py-2 px-3 rounded-xl border text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>{langCfg.askAgainLabel}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div ref={chatEndRef} />
             </div>
 
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.95 }}
-              transition={SPRING_BOUNCY}
-              onClick={() => {
-                onSearchQuerySelect(recognizedQuery === 'All Remedies' ? '' : recognizedQuery);
-                onClose();
-              }}
-              className="anim-button-cycle w-full py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-md"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>View Recommended Remedies</span>
-            </motion.button>
+            {statusNotice && (
+              <p className="text-[11px] text-amber-200 bg-amber-950/50 rounded-lg px-3 py-1.5 border border-amber-400/30 my-1.5 text-center">
+                {statusNotice}
+              </p>
+            )}
+
+            {/* Subtle Voice-or-Type Input */}
+            <form onSubmit={handleTypedSubmit} className="flex items-center gap-2 pt-2.5 border-t border-white/10">
+              <input
+                type="text"
+                value={typedInput}
+                onChange={(e) => setTypedInput(e.target.value)}
+                placeholder={langCfg.typePlaceholder}
+                className="flex-1 h-9 px-3 rounded-xl bg-white/10 border border-white/20 text-xs text-white placeholder:text-white/50 focus:outline-none focus:border-[#E5C143]"
+              />
+              <button
+                type="submit"
+                aria-label="Send message"
+                className="anim-button-cycle h-9 px-3 rounded-xl border text-xs font-bold cursor-pointer flex items-center justify-center"
+              >
+                <Send className="w-3.5 h-3.5" />
+              </button>
+            </form>
           </motion.div>
         </div>
       )}

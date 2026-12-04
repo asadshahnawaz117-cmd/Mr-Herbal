@@ -114,6 +114,7 @@ export default function App() {
   );
   const [activeNavId, setActiveNavId] = useState('home');
   const [selectedCategory, setSelectedCategory] = useState<HealthCategoryId>('all');
+  const [showAllCatalog, setShowAllCatalog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearchMatchIdx, setActiveSearchMatchIdx] = useState(0);
   const [highlightedTargetId, setHighlightedTargetId] = useState<string | null>(null);
@@ -630,16 +631,20 @@ export default function App() {
       setActiveSearchMatchIdx(0);
       return;
     }
+    setActiveSearchMatchIdx(0);
     if (globalSearchResults.length === 0) {
       setHighlightedTargetId(null);
-      setActiveSearchMatchIdx(0);
       return;
     }
+    setHighlightedTargetId(globalSearchResults[0].targetId);
     const timer = setTimeout(() => {
-      jumpToSearchResult(globalSearchResults[0], 0, false);
-    }, 320);
+      const resultsBox = document.getElementById('search-results-section');
+      if (resultsBox) {
+        resultsBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 120);
     return () => clearTimeout(timer);
-  }, [searchQuery, globalSearchResults, jumpToSearchResult]);
+  }, [searchQuery, globalSearchResults]);
 
   const openSearchEntryModal = (entry: SearchResultEntry) => {
     if (entry.kind === 'page') {
@@ -659,10 +664,10 @@ export default function App() {
 
   const displayedBestsellers = useMemo(() => {
     if (selectedCategory === 'all') {
-      return products.filter((p) => p.section === 'bestseller');
+      return showAllCatalog ? products : products.filter((p) => p.section === 'bestseller');
     }
     return products.filter((p) => p.category === selectedCategory);
-  }, [selectedCategory, products]);
+  }, [selectedCategory, showAllCatalog, products]);
 
   const currentMatch =
     globalSearchResults[activeSearchMatchIdx] ?? globalSearchResults[0] ?? null;
@@ -969,6 +974,131 @@ export default function App() {
       </AnimatePresence>
 
       <main className="flex-1">
+        {searchQuery.trim().length > 0 && (
+          <section
+            id="search-results-section"
+            className="bg-[#FAF4DF]/65 border-b-2 border-[#E5C143]/60 py-6 sm:py-8 scroll-mt-36"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#064E2B]">
+                    Search Results
+                  </div>
+                  <h2 className="text-lg sm:text-xl font-extrabold text-[#16241B]">
+                    &ldquo;{searchQuery.trim()}&rdquo; ({globalSearchResults.length}{' '}
+                    {globalSearchResults.length === 1 ? 'result' : 'results'})
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="anim-button-cycle inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer shadow-xs"
+                >
+                  <X className="w-4 h-4" />
+                  <span>Close Search Results</span>
+                </button>
+              </div>
+
+              {globalSearchResults.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-stone-200 p-6 text-center space-y-3">
+                  <p className="text-sm font-semibold text-stone-700">
+                    &ldquo;{searchQuery.trim()}&rdquo; ke liye seedha koi match nahi mila — neeche mashhoor dawaiyan check karein:
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {['Oil', 'Majoon', 'Bawaseer', 'Ispaghol', 'Kalonji', 'Pain', 'Blog'].map(
+                      (term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => setSearchQuery(term)}
+                          className="anim-button-cycle px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer"
+                        >
+                          {term}
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
+                  {globalSearchResults.slice(0, 20).map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="bg-white rounded-xl border border-stone-200 hover:border-[#064E2B]/50 p-3 flex flex-col justify-between shadow-xs hover:shadow-md transition-all"
+                    >
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => openSearchEntryModal(entry)}
+                          className="w-full h-28 flex items-center justify-center rounded-lg bg-[#F6F6F6] overflow-hidden mb-2.5 cursor-pointer"
+                        >
+                          <img
+                            src={entry.image}
+                            alt={entry.title}
+                            referrerPolicy="no-referrer"
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        </button>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#064E2B] mb-0.5 truncate">
+                          {entry.displaySection}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openSearchEntryModal(entry)}
+                          className="text-left w-full cursor-pointer"
+                        >
+                          <h3 className="text-xs sm:text-[13px] font-bold text-[#16241B] leading-snug line-clamp-2 min-h-[2.3em] hover:text-[#064E2B]">
+                            {entry.title}
+                          </h3>
+                        </button>
+                        {'price' in entry && entry.price !== undefined && (
+                          <div className="text-sm font-extrabold text-[#064E2B] mt-1 tabular-nums">
+                            Rs. {entry.price.toLocaleString()}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="mt-2.5 flex items-center gap-1.5">
+                        {entry.kind === 'product' ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => addProductToCart(entry.product, 1)}
+                              className="anim-button-cycle flex-1 py-1.5 px-2 rounded-lg border text-[11px] font-bold cursor-pointer"
+                            >
+                              Add to Cart
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setActiveProduct(entry.product)}
+                              className="anim-button-cycle py-1.5 px-2.5 rounded-lg border text-[11px] font-bold cursor-pointer"
+                            >
+                              View
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openSearchEntryModal(entry)}
+                            className="anim-button-cycle w-full py-1.5 px-2.5 rounded-lg border text-[11px] font-bold cursor-pointer"
+                          >
+                            {entry.kind === 'page'
+                              ? 'Open Page'
+                              : entry.kind === 'category'
+                              ? 'Open Category'
+                              : 'Open Details'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
         <AnimatePresence mode="wait">
           <motion.div
             key={activePage}
@@ -1431,11 +1561,25 @@ export default function App() {
       <VoiceSearchModal
         isOpen={isVoiceModalOpen}
         onClose={() => setIsVoiceModalOpen(false)}
-        onNavigatePage={(pageId) => navigateToSectionPage(pageId)}
+        products={products}
+        onSelectProduct={(prod) => setActiveProduct(prod)}
+        onNavigatePage={(pageId) => {
+          setSearchQuery('');
+          navigateToSectionPage(pageId);
+        }}
         onSearchQuerySelect={(query) => {
-          setSearchQuery(query);
-          setActivePage('bestsellers');
-          setActiveNavId('herbal-remedies');
+          const trimmed = query.trim();
+          if (!trimmed) {
+            setShowAllCatalog(true);
+            setSelectedCategory('all');
+            setSearchQuery('');
+            setActivePage('bestsellers');
+            setActiveNavId('herbal-remedies');
+            return;
+          }
+          setShowAllCatalog(false);
+          setSelectedCategory('all');
+          setSearchQuery(trimmed);
         }}
       />
 

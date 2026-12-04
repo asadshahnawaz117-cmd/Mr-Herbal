@@ -1,4 +1,4 @@
-import { useState, useMemo, FormEvent } from 'react';
+import { useState, useMemo, useEffect, useRef, FormEvent, ChangeEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EASE_PRO } from '../MotionPrimitives';
 import {
@@ -19,6 +19,9 @@ import {
   LogOut,
   Store,
   Search,
+  ImagePlus,
+  Loader2,
+  Sparkles,
 } from 'lucide-react';
 
 import {
@@ -75,7 +78,68 @@ interface BackendSectionProps {
   onClose?: () => void;
 }
 
-const ADMIN_PASSWORD = 'asadshahnawaz12345';
+function deriveReadableNameFromFilename(fileName: string): string {
+  const base = fileName.replace(/\.[^/.]+$/, '');
+  const lower = base.toLowerCase();
+  if (
+    /^(img|dsc|pxl|pic|photo|image|screenshot|whatsapp|vid|capture|untitled|file)[-_ ]*\d*/i.test(lower) ||
+    /^\d+$/.test(base.trim())
+  ) {
+    return '';
+  }
+  const cleaned = base
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length < 3 || cleaned.length > 60) return '';
+  return cleaned
+    .split(' ')
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+    .join(' ');
+}
+
+async function compressGalleryImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const maxDim = 640;
+        let width = img.naturalWidth || 640;
+        let height = img.naturalHeight || 640;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.max(1, Math.round((height * maxDim) / width));
+            width = maxDim;
+          } else {
+            width = Math.max(1, Math.round((width * maxDim) / height));
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas context unavailable'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        resolve(dataUrl);
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Could not load selected image'));
+    };
+    img.src = objectUrl;
+  });
+}
 
 export function BackendSection({
   products,
@@ -87,15 +151,46 @@ export function BackendSection({
   isModal = false,
   onClose,
 }: BackendSectionProps) {
-
-  // Authentication gate state
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
-    return localStorage.getItem('mrherbal_admin_authenticated') === 'true' || sessionStorage.getItem('mrherbal_admin_authenticated') === 'true';
-  });
+  // Authentication gate state (always starts locked on every visit)
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [requiresSetup, setRequiresSetup] = useState<boolean>(false);
+  const [authCheckingStatus, setAuthCheckingStatus] = useState<boolean>(true);
+  const [authSubmitting, setAuthSubmitting] = useState<boolean>(false);
   const [passwordInput, setPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [shakeCount, setShakeCount] = useState(0);
+
+  const isUnlocked = Boolean(adminToken);
+
+  useEffect(() => {
+    try {
+      localStorage.removeItem('mrherbal_admin_authenticated');
+      sessionStorage.removeItem('mrherbal_admin_authenticated');
+    } catch {
+      // ignore storage restrictions
+    }
+
+    let cancelled = false;
+    fetch('/api/admin/status')
+      .then((res) => res.json())
+      .then((data: { requiresSetup?: boolean }) => {
+        if (!cancelled) {
+          setRequiresSetup(Boolean(data?.requiresSetup));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setRequiresSetup(false);
+      })
+      .finally(() => {
+        if (!cancelled) setAuthCheckingStatus(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Active dashboard tab
   const [activeTab, setActiveTab] = useState<
@@ -104,10 +199,18 @@ export function BackendSection({
 
   // Product editing local draft
   const [localProducts, setLocalProducts] = useState<ProductItem[]>(products);
+  useEffect(() => {
+    setLocalProducts(products);
+  }, [products]);
+
   const [productSearch, setProductSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState<HealthCategoryId>('all');
   const [showAddModal, setShowAddModal] = useState(false);
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+
+  const addGalleryInputRef = useRef<HTMLInputElement>(null);
+  const rowGalleryInputRef = useRef<HTMLInputElement>(null);
+  const editingImageProductIdRef = useRef<string | null>(null);
 
   // Store settings local draft
   const [settingsDraft, setSettingsDraft] = useState<StoreSettings>(storeSettings);
@@ -150,28 +253,76 @@ export function BackendSection({
     discountBadge: '-24% OFF',
     weight: '50 Tablets / 100g',
     description: 'Traditional classical Unani botanical formulation.',
+    image: '',
   });
+  const [analyzingImage, setAnalyzingImage] = useState(false);
+  const [imageStatusNote, setImageStatusNote] = useState<string | null>(null);
 
-  // Handle password submission
-  const handlePasswordSubmit = (e: FormEvent) => {
+  // Handle password submission (login or first-run setup)
+  const handlePasswordSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (passwordInput.trim() === ADMIN_PASSWORD) {
-      setIsUnlocked(true);
-      localStorage.setItem('mrherbal_admin_authenticated', 'true');
-      sessionStorage.setItem('mrherbal_admin_authenticated', 'true');
-      setAuthError(null);
-      setPasswordInput('');
-    } else {
-      setAuthError('Ghalat Password! Sirf authorized admin hi backend open kar sakta hai.');
+    const cleanPass = passwordInput.trim();
+    if (!cleanPass || authSubmitting) return;
+
+    if (requiresSetup && cleanPass !== confirmPasswordInput.trim()) {
+      setAuthError('Dono password match nahi kar rahe. Dobara check karein.');
       setShakeCount((c) => c + 1);
+      return;
+    }
+
+    setAuthSubmitting(true);
+    setAuthError(null);
+    try {
+      const endpoint = requiresSetup ? '/api/admin/setup' : '/api/admin/login';
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: cleanPass }),
+      });
+      const data = (await resp.json()) as {
+        ok?: boolean;
+        token?: string;
+        requiresSetup?: boolean;
+        error?: string;
+      };
+
+      if (resp.ok && data.ok && data.token) {
+        setAdminToken(data.token);
+        setRequiresSetup(false);
+        setPasswordInput('');
+        setConfirmPasswordInput('');
+        setAuthError(null);
+      } else {
+        if (data.requiresSetup) {
+          setRequiresSetup(true);
+        }
+        setAuthError(
+          data.error || 'Ghalat Password! Sirf authorized admin hi backend open kar sakta hai.'
+        );
+        setShakeCount((c) => c + 1);
+      }
+    } catch {
+      setAuthError('Server se rabta nahi ho saka. Dobara koshish karein.');
+      setShakeCount((c) => c + 1);
+    } finally {
+      setAuthSubmitting(false);
     }
   };
 
   const handleLock = () => {
-    setIsUnlocked(false);
-    localStorage.removeItem('mrherbal_admin_authenticated');
-    sessionStorage.removeItem('mrherbal_admin_authenticated');
+    setAdminToken(null);
     setPasswordInput('');
+    setConfirmPasswordInput('');
+    setAuthError(null);
+  };
+
+  const handleExitBackend = () => {
+    handleLock();
+    if (isModal && onClose) {
+      onClose();
+    } else {
+      onGoToStorefront();
+    }
   };
 
   // Product tab handlers
@@ -201,6 +352,98 @@ export function BackendSection({
     }
   };
 
+  const handleNewProductGalleryChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setImageStatusNote(null);
+    setAnalyzingImage(true);
+    try {
+      const dataUrl = await compressGalleryImageToDataUrl(file);
+      const fallbackName = deriveReadableNameFromFilename(file.name);
+
+      setNewProduct((prev) => ({
+        ...prev,
+        image: dataUrl,
+        name: prev.name.trim() ? prev.name : fallbackName,
+      }));
+
+      if (adminToken) {
+        const resp = await fetch('/api/analyze-product-image', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({
+            imageBase64: dataUrl,
+            mimeType: 'image/jpeg',
+            fileName: file.name,
+          }),
+        });
+
+        const data = (await resp.json()) as {
+          ok?: boolean;
+          configured?: boolean;
+          result?: {
+            name?: string;
+            category?: string;
+            weight?: string;
+            description?: string;
+          };
+          error?: string;
+        };
+
+        if (resp.ok && data.ok && data.result) {
+          const validCat = HEALTH_CATEGORIES.find((c) => c.label === data.result?.category);
+          setNewProduct((prev) => ({
+            ...prev,
+            image: dataUrl,
+            name: data.result?.name?.trim() || prev.name,
+            category: (validCat?.id as Exclude<HealthCategoryId, 'all'>) || prev.category,
+            weight: data.result?.weight?.trim() || prev.weight,
+            description: data.result?.description?.trim() || prev.description,
+          }));
+          setImageStatusNote(
+            `Tasveer se product ka naam auto-fill ho gaya: "${data.result.name || 'Detected'}"`
+          );
+          return;
+        }
+      }
+
+      if (fallbackName) {
+        setImageStatusNote(`Photo gallery se shamil ho gayi aur file se naam "${fallbackName}" bhar diya gaya.`);
+      } else {
+        setImageStatusNote('Photo gallery se shamil ho gayi. Product ka naam neeche tasdeeq ya darj karein.');
+      }
+    } catch {
+      setImageStatusNote('Tasveer load nahi ho saki. Dobara koi valid photo chunein.');
+    } finally {
+      setAnalyzingImage(false);
+    }
+  };
+
+  const handleRowGalleryChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const targetId = editingImageProductIdRef.current;
+    e.target.value = '';
+    editingImageProductIdRef.current = null;
+    if (!file || !targetId) return;
+
+    try {
+      const dataUrl = await compressGalleryImageToDataUrl(file);
+      const updated = localProducts.map((p) => (p.id === targetId ? { ...p, image: dataUrl } : p));
+      setLocalProducts(updated);
+      onUpdateProducts(updated);
+      setSaveSuccessMsg('Product ki gallery photo update ho gayi!');
+      setTimeout(() => setSaveSuccessMsg(null), 3000);
+    } catch {
+      setSaveSuccessMsg('Photo update nahi ho saki. Valid image file chunein.');
+      setTimeout(() => setSaveSuccessMsg(null), 3000);
+    }
+  };
+
   const handleAddProduct = (e: FormEvent) => {
     e.preventDefault();
     if (!newProduct.name.trim()) return;
@@ -216,7 +459,7 @@ export function BackendSection({
       discountBadge: newProduct.discountBadge.trim() || undefined,
       weight: newProduct.weight.trim() || 'Standard Pack',
       description: newProduct.description.trim() || 'Karar Matab pure formulation',
-      image: '/assets/extracted/best_1.png',
+      image: newProduct.image || '/assets/extracted/best_1.png',
       rating: 4.9,
       reviewsCount: 1,
       ingredients: ['Natural Raw Herbs', 'Botanical Distillate'],
@@ -227,6 +470,7 @@ export function BackendSection({
     setLocalProducts(updated);
     onUpdateProducts(updated);
     setShowAddModal(false);
+    setImageStatusNote(null);
     setNewProduct({
       name: '',
       category: 'Piles & Gut Care',
@@ -236,6 +480,7 @@ export function BackendSection({
       discountBadge: '-24% OFF',
       weight: '50 Tablets / 100g',
       description: 'Traditional classical Unani botanical formulation.',
+      image: '',
     });
     setSaveSuccessMsg(`Naya product "${created.name}" kamyabi se shamil ho gaya!`);
     setTimeout(() => setSaveSuccessMsg(null), 3000);
@@ -355,7 +600,7 @@ export function BackendSection({
         {isModal && onClose && (
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleExitBackend}
             aria-label="Close"
             className="absolute right-3.5 top-3.5 z-20 text-white/80 hover:text-white p-1 rounded-lg cursor-pointer"
           >
@@ -369,14 +614,18 @@ export function BackendSection({
           </div>
           <h1 className="text-xl font-bold tracking-tight">Admin Backend Portal</h1>
           <p className="text-xs text-emerald-100/90 mt-1">
-            Karar Matab Management &amp; Data Control
+            {requiresSetup
+              ? 'Pehli Martaba Admin Password Set Karein'
+              : 'Karar Matab Management & Data Control'}
           </p>
         </div>
 
         {/* Form */}
         <form onSubmit={handlePasswordSubmit} className="p-6 space-y-4">
           <p className="text-xs text-stone-600 text-center leading-relaxed">
-            Yahan apna admin password darj karein taake aap products, prices aur store data mein tabdali kar sakein.
+            {requiresSetup
+              ? 'Backend suraksha ke liye apna admin password banayein (kam az kam 6 huroof). Har martaba backend kholne par yehi password manga jaye ga.'
+              : 'Har martaba backend mein dakhil hone ke liye apna admin password darj karein.'}
           </p>
 
           {authError && (
@@ -391,20 +640,22 @@ export function BackendSection({
               htmlFor="admin-password"
               className="block text-xs font-semibold text-stone-700 mb-1.5"
             >
-              Admin Password
+              {requiresSetup ? 'Naya Admin Password' : 'Admin Password'}
             </label>
             <div className="relative">
               <input
                 id="admin-password"
                 type={showPassword ? 'text' : 'password'}
                 required
+                minLength={requiresSetup ? 6 : 1}
                 autoFocus
+                autoComplete="off"
                 value={passwordInput}
                 onChange={(e) => {
                   setPasswordInput(e.target.value);
                   if (authError) setAuthError(null);
                 }}
-                placeholder="Password darj karein..."
+                placeholder={requiresSetup ? 'Kam az kam 6 huroof likhein...' : 'Password darj karein...'}
                 className="w-full h-11 pl-3.5 pr-10 rounded-lg border border-stone-300 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15"
               />
               <button
@@ -418,17 +669,49 @@ export function BackendSection({
             </div>
           </div>
 
+          {requiresSetup && (
+            <div>
+              <label
+                htmlFor="admin-password-confirm"
+                className="block text-xs font-semibold text-stone-700 mb-1.5"
+              >
+                Password Dobara Likhein (Confirm)
+              </label>
+              <input
+                id="admin-password-confirm"
+                type={showPassword ? 'text' : 'password'}
+                required
+                minLength={6}
+                autoComplete="off"
+                value={confirmPasswordInput}
+                onChange={(e) => {
+                  setConfirmPasswordInput(e.target.value);
+                  if (authError) setAuthError(null);
+                }}
+                placeholder="Password confirm karein..."
+                className="w-full h-11 px-3.5 rounded-lg border border-stone-300 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15"
+              />
+            </div>
+          )}
+
           <button
             type="submit"
-            className="w-full py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
+            disabled={authCheckingStatus || authSubmitting}
+            className="w-full py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
           >
             <ShieldCheck className="w-4 h-4 text-[#E5C143]" />
-            <span>Unlock Backend</span>
+            <span>
+              {authSubmitting
+                ? 'Verify ho raha hai...'
+                : requiresSetup
+                ? 'Set Password & Unlock Backend'
+                : 'Unlock Backend'}
+            </span>
           </button>
 
           <button
             type="button"
-            onClick={isModal && onClose ? onClose : onGoToStorefront}
+            onClick={handleExitBackend}
             className="w-full py-2.5 rounded-lg border border-stone-200 text-stone-600 hover:text-[#064E2B] hover:bg-stone-50 text-xs font-semibold transition-colors cursor-pointer"
           >
             {isModal ? 'Band Karein (Close Box)' : 'Wapas Storefront Par Jayein'}
@@ -484,7 +767,7 @@ export function BackendSection({
           {isModal && onClose && (
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleExitBackend}
               className="px-3.5 py-2 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold transition-colors cursor-pointer"
             >
               Close Box
@@ -493,7 +776,7 @@ export function BackendSection({
 
           <button
             type="button"
-            onClick={isModal && onClose ? onClose : onGoToStorefront}
+            onClick={handleExitBackend}
             className="px-3.5 py-2 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Store className="w-4 h-4 text-[#064E2B]" />
@@ -681,13 +964,26 @@ export function BackendSection({
                     {filteredProducts.map((p) => (
                       <tr key={p.id} className="hover:bg-stone-50/60 transition-colors">
                         <td className="py-3 px-4">
-                          <div className="flex items-center gap-2.5 min-w-[220px]">
-                            <img
-                              src={p.image}
-                              alt={p.name}
-                              referrerPolicy="no-referrer"
-                              className="w-10 h-10 rounded-lg object-contain bg-[#F6F6F6] p-0.5 border border-stone-200 shrink-0"
-                            />
+                          <div className="flex items-center gap-2.5 min-w-[240px]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                editingImageProductIdRef.current = p.id;
+                                rowGalleryInputRef.current?.click();
+                              }}
+                              title="Gallery se nayi photo lagayein"
+                              className="group relative w-11 h-11 rounded-lg overflow-hidden bg-[#F6F6F6] border border-stone-200 shrink-0 cursor-pointer"
+                            >
+                              <img
+                                src={p.image}
+                                alt={p.name}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-contain p-0.5"
+                              />
+                              <span className="absolute inset-0 bg-black/55 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                                <ImagePlus className="w-3.5 h-3.5" />
+                              </span>
+                            </button>
                             <input
                               type="text"
                               value={p.name}
@@ -797,6 +1093,14 @@ export function BackendSection({
                   Koi product nahi mila. Search ya filter tabdeel karein.
                 </div>
               )}
+
+              <input
+                ref={rowGalleryInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleRowGalleryChange}
+                className="hidden"
+              />
             </div>
           </div>
         )}
@@ -1151,9 +1455,9 @@ export function BackendSection({
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.96, y: 10 }}
                 transition={{ duration: 0.2, ease: EASE_PRO }}
-                className="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden"
+                className="w-full max-w-lg max-h-[90vh] flex flex-col bg-white rounded-2xl shadow-2xl overflow-hidden"
               >
-              <div className="px-6 py-4 bg-[#064E2B] text-white flex items-center justify-between">
+              <div className="px-6 py-4 bg-[#064E2B] text-white flex items-center justify-between shrink-0">
                 <h3 className="text-base font-bold">Naya Herbal Product Shamil Karein</h3>
                 <button
                   type="button"
@@ -1164,7 +1468,61 @@ export function BackendSection({
                 </button>
               </div>
 
-              <form onSubmit={handleAddProduct} className="p-6 space-y-3.5 text-xs">
+              <form onSubmit={handleAddProduct} className="p-6 space-y-3.5 text-xs overflow-y-auto">
+                {/* Local Gallery Photo Upload + Auto Name Detection */}
+                <div className="rounded-xl border border-dashed border-[#064E2B]/40 bg-[#F4F8F5] p-3">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-16 h-16 rounded-xl bg-white border border-stone-200 overflow-hidden flex items-center justify-center shrink-0">
+                      <img
+                        src={newProduct.image || '/assets/extracted/best_1.png'}
+                        alt="Selected product preview"
+                        className="w-full h-full object-contain p-1"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="font-bold text-stone-800 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-[#064E2B]" />
+                        <span>Gallery se Photo Upload Karein</span>
+                      </div>
+                      <p className="text-[11px] text-stone-500 leading-snug">
+                        Computer ya mobile gallery se dawai ki photo lagayein — naam tasveer dekh kar khud bhar jaye ga.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <input
+                          ref={addGalleryInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleNewProductGalleryChange}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          disabled={analyzingImage}
+                          onClick={() => addGalleryInputRef.current?.click()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white font-bold text-[11px] cursor-pointer transition-colors"
+                        >
+                          {analyzingImage ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>Tasveer parh raha hoon...</span>
+                            </>
+                          ) : (
+                            <>
+                              <ImagePlus className="w-3.5 h-3.5 text-[#E5C143]" />
+                              <span>Gallery se Photo Chunein</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  {imageStatusNote && (
+                    <p className="mt-2 text-[11px] font-semibold text-[#064E2B] bg-white/80 rounded-lg px-2.5 py-1.5 border border-[#064E2B]/15">
+                      {imageStatusNote}
+                    </p>
+                  )}
+                </div>
+
                 <div>
                   <label className="block font-semibold text-stone-700 mb-1">
                     Product Ka Naam

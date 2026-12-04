@@ -1097,11 +1097,25 @@ export function searchSiteItems(
         ? 'buy again monthly refill'
         : 'bestseller herbal remedy';
 
+    const categorySynonyms =
+      product.category === 'Piles & Gut Care'
+        ? 'bawaseer bawasir piles pet meda qabz constipation gas acidity hazma jigar liver'
+        : product.category === 'Joint & Pain Relief'
+        ? 'dard pain joint joints ghutna ghutno ghutnon kamar gathiya muscle godi'
+        : product.category === "Men's Vitality"
+        ? 'taqat quwat mardana kamzori weakness stamina vitality shilajit majoon'
+        : product.category === 'Immunity & Stamina'
+        ? 'immunity khansi nazla zukam bukhar fever cough cold shahad honey'
+        : product.category === 'Pure Raw Herbs'
+        ? 'jari booti bootiyan raw herbs amla neem moringa kalonji haldi'
+        : 'oil tail tel roghan roghani massage hair';
+
     const nameAndIngredients = `${product.name} ${product.badgeLabel || ''} ${product.ingredients.join(' ')}`;
     const fullHaystack = [
       nameAndIngredients,
       product.subtitle || '',
       product.category,
+      categorySynonyms,
       product.weight,
       product.description,
       sectionKeywords,
