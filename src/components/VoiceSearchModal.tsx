@@ -2,12 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Mic, Sparkles } from 'lucide-react';
 import { EASE_PRO, SPRING_BOUNCY } from './MotionPrimitives';
-import { KararLeafMark } from './Icons';
+import { SectionPageId } from '../data/catalog';
+import { speakPhrase, stopSpeaking } from '../lib/speech';
 
 interface VoiceSearchModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSearchQuerySelect: (query: string) => void;
+  onNavigatePage?: (pageId: SectionPageId) => void;
 }
 
 const SAMPLE_REMEDIES = [
@@ -23,39 +25,53 @@ const SAMPLE_REMEDIES = [
   'Triphala Tonic',
 ];
 
+const VOICE_PAGE_MATCHERS: { keywords: string[]; pageId: SectionPageId; title: string }[] = [
+  { keywords: ['hikmat journal', 'blog', 'article', 'journal'], pageId: 'blog', title: 'Hikmat Journal (Blog)' },
+  { keywords: ['contact', 'rabta', 'helpline', 'support'], pageId: 'contact', title: 'Contact Us' },
+  { keywords: ['about', 'karar matab', 'company'], pageId: 'about', title: 'About Us' },
+  { keywords: ['policy', 'policies', 'terms', 'privacy', 'shipping'], pageId: 'policies', title: 'Our Policies' },
+  { keywords: ['track', 'parcel', 'order status', 'receipt'], pageId: 'track', title: 'Track Order Status' },
+  { keywords: ['basket', 'custom basket', 'pick any 3'], pageId: 'custom-baskets', title: 'Custom Herbal Baskets' },
+  { keywords: ['today deal', "today's deal", 'combo deal'], pageId: 'todays-deals', title: "Today's Deals" },
+  { keywords: ['bundle'], pageId: 'bundle-deals', title: 'Bundle Deals' },
+  { keywords: ['superdeal', 'super deal', '50%'], pageId: 'super-deals', title: 'SuperDeals' },
+  { keywords: ['bulk', 'jari booti', 'bootiyan', 'raw herb'], pageId: 'bulk-herbs', title: 'Bulk Saver Herbs Hub' },
+  { keywords: ['refill', 'buy again', 'monthly'], pageId: 'monthly-refills', title: 'Buy Again / Monthly Refills' },
+  { keywords: ['consult', 'hakeem', 'appointment', 'tabib'], pageId: 'hakeem-consult', title: 'Book Hakeem Consultation' },
+  { keywords: ['categories', 'category', 'health category'], pageId: 'categories', title: 'Shop by Health Category' },
+  { keywords: ['upcoming', 'coming soon'], pageId: 'upcoming', title: 'Upcoming Formulations' },
+  { keywords: ['bestseller', 'bestsellers', 'flash'], pageId: 'bestsellers', title: 'Bestselling Herbal Products' },
+  { keywords: ['home', 'storefront', 'main page'], pageId: 'home', title: 'Home Storefront' },
+];
+
 export function VoiceSearchModal({
   isOpen,
   onClose,
   onSearchQuerySelect,
+  onNavigatePage,
 }: VoiceSearchModalProps) {
   const [listeningState, setListeningState] = useState<'listening' | 'recognized' | 'speaking'>('listening');
   const [recognizedQuery, setRecognizedQuery] = useState('Herbal Capsules');
-  const [speechSupported, setSpeechSupported] = useState(false);
   const recognitionRef = useRef<any>(null);
-
-  // Speak text via browser SpeechSynthesis API
-  const speakText = (text: string, onComplete?: () => void) => {
-    try {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 1.0;
-        utterance.pitch = 1.05;
-        utterance.volume = 1.0;
-        utterance.onend = () => {
-          if (onComplete) onComplete();
-        };
-        window.speechSynthesis.speak(utterance);
-      } else if (onComplete) {
-        setTimeout(onComplete, 1800);
-      }
-    } catch {
-      if (onComplete) setTimeout(onComplete, 1800);
-    }
-  };
 
   const processVoiceInput = (rawText: string) => {
     const text = rawText.toLowerCase().trim();
+
+    // Check if user spoke a page name
+    const matchedPage = VOICE_PAGE_MATCHERS.find((p) =>
+      p.keywords.some((kw) => text.includes(kw))
+    );
+
+    if (matchedPage && onNavigatePage) {
+      setRecognizedQuery(matchedPage.title);
+      setListeningState('recognized');
+      speakPhrase(`Page name is ${matchedPage.title}`, () => {
+        onNavigatePage(matchedPage.pageId);
+        onClose();
+      });
+      return;
+    }
+
     let finalQuery = rawText;
     let spokenReply = `Searching for ${rawText}`;
 
@@ -63,23 +79,48 @@ export function VoiceSearchModal({
     if (text.includes('oil') || text.includes('tail') || text.includes('roghan')) {
       finalQuery = 'Oil';
       spokenReply = 'Yeh lijiye, tamam khalis aur roghani tel samne hain.';
-    } else if (text.includes('davia') || text.includes('dawa') || text.includes('remedy') || text.includes('medicines') || text.includes('sab') || text.includes('tamam')) {
-      finalQuery = ''; // empty string means show all remedies
-      spokenReply = 'Yeh lijiye, Karar Matab ki tamam classical adویات حاضر ہیں۔';
-    } else if (text.includes('piles') || text.includes('bawaseer') || text.includes('pet') || text.includes('gas') || text.includes('qabz') || text.includes('constipation')) {
+    } else if (
+      text.includes('davia') ||
+      text.includes('dawa') ||
+      text.includes('remedy') ||
+      text.includes('medicines') ||
+      text.includes('sab') ||
+      text.includes('tamam')
+    ) {
+      finalQuery = '';
+      spokenReply = 'Yeh lijiye, Karar Matab ki tamam classical dawaiyan hazir hain.';
+    } else if (
+      text.includes('piles') ||
+      text.includes('bawaseer') ||
+      text.includes('pet') ||
+      text.includes('gas') ||
+      text.includes('qabz') ||
+      text.includes('constipation')
+    ) {
       finalQuery = 'Piles & Gut Care';
       spokenReply = 'Meda aur bawaseer ke ilaaj ke liye yeh davi behtarin hai.';
-    } else if (text.includes('pain') || text.includes('dard') || text.includes('joint') || text.includes('knee') || text.includes('ghutna')) {
+    } else if (
+      text.includes('pain') ||
+      text.includes('dard') ||
+      text.includes('joint') ||
+      text.includes('knee') ||
+      text.includes('ghutna')
+    ) {
       finalQuery = 'Joint & Pain Relief';
       spokenReply = 'Joron aur ghotnon ke dard ke liye yeh roghan aur davi istimal karein.';
-    } else if (text.includes('stamina') || text.includes('taqat') || text.includes('mardana') || text.includes('weakness')) {
+    } else if (
+      text.includes('stamina') ||
+      text.includes('taqat') ||
+      text.includes('mardana') ||
+      text.includes('weakness')
+    ) {
       finalQuery = "Men's Vitality";
       spokenReply = 'Jismani aur quwat ke liye yeh majoon sab se behtarin hai.';
     }
 
     setRecognizedQuery(finalQuery || 'All Remedies');
     setListeningState('recognized');
-    speakText(spokenReply, () => {
+    speakPhrase(spokenReply, () => {
       onSearchQuerySelect(finalQuery);
       onClose();
     });
@@ -87,10 +128,8 @@ export function VoiceSearchModal({
 
   useEffect(() => {
     if (!isOpen) {
+      stopSpeaking();
       try {
-        if ('speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-        }
         if (recognitionRef.current) {
           recognitionRef.current.stop();
         }
@@ -104,11 +143,17 @@ export function VoiceSearchModal({
     const randomRemedy = SAMPLE_REMEDIES[Math.floor(Math.random() * SAMPLE_REMEDIES.length)];
     setRecognizedQuery(randomRemedy);
 
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    const triggerFallback = () => {
+      fallbackTimer = setTimeout(() => {
+        processVoiceInput(randomRemedy);
+      }, 2400);
+    };
+
     const SpeechRecognitionAPI =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (SpeechRecognitionAPI) {
-      setSpeechSupported(true);
       try {
         const recognition = new SpeechRecognitionAPI();
         recognition.lang = 'en-US';
@@ -116,27 +161,27 @@ export function VoiceSearchModal({
         recognition.maxAlternatives = 1;
 
         recognition.onresult = (event: any) => {
-          const transcript = event.results[0][0].transcript;
+          const transcript = event.results?.[0]?.[0]?.transcript;
           if (transcript) {
             processVoiceInput(transcript);
           }
         };
 
         recognition.onerror = () => {
-          fallbackSimulation(randomRemedy);
+          triggerFallback();
         };
 
         recognitionRef.current = recognition;
         recognition.start();
       } catch {
-        fallbackSimulation(randomRemedy);
+        triggerFallback();
       }
     } else {
-      setSpeechSupported(false);
-      fallbackSimulation(randomRemedy);
+      triggerFallback();
     }
 
     return () => {
+      if (fallbackTimer) clearTimeout(fallbackTimer);
       try {
         if (recognitionRef.current) {
           recognitionRef.current.stop();
@@ -146,13 +191,6 @@ export function VoiceSearchModal({
       }
     };
   }, [isOpen]);
-
-  const fallbackSimulation = (query: string) => {
-    const timer = setTimeout(() => {
-      processVoiceInput(query);
-    }, 2400);
-    return () => clearTimeout(timer);
-  };
 
   return (
     <AnimatePresence>
@@ -179,7 +217,7 @@ export function VoiceSearchModal({
               whileTap={{ scale: 0.9 }}
               transition={SPRING_BOUNCY}
               onClick={onClose}
-              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-stone-300 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+              className="anim-button-cycle absolute top-4 right-4 w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition-colors"
             >
               <X className="w-4 h-4" />
             </motion.button>
@@ -206,13 +244,15 @@ export function VoiceSearchModal({
             </div>
 
             <h3 className="text-xl font-extrabold text-white text-center mb-2 font-serif">
-              {listeningState === 'listening' ? 'Listening to your voice...' : `Found: "${recognizedQuery || 'All Remedies'}"`}
+              {listeningState === 'listening'
+                ? 'Listening to your voice...'
+                : `Found: "${recognizedQuery || 'All Remedies'}"`}
             </h3>
 
             <div className="w-full bg-white/10 rounded-xl px-4 py-3 border border-white/10 text-center mb-6 backdrop-blur-xs">
               <p className="text-xs text-emerald-200 font-medium">
                 {listeningState === 'listening'
-                  ? 'Say "oil", "davia" (medicines), or describe your pain...'
+                  ? 'Say "oil", "davia", a page name (like "Blog"), or your pain...'
                   : `Hakeem Voice Match: "${recognizedQuery || 'All Remedies'}"`}
               </p>
             </div>
@@ -240,10 +280,10 @@ export function VoiceSearchModal({
               whileTap={{ scale: 0.95 }}
               transition={SPRING_BOUNCY}
               onClick={() => {
-                onSearchQuerySelect(recognizedQuery);
+                onSearchQuerySelect(recognizedQuery === 'All Remedies' ? '' : recognizedQuery);
                 onClose();
               }}
-              className="w-full py-2.5 rounded-xl bg-[#E5C143] hover:bg-[#F0CD4F] text-[#112318] text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-md"
+              className="anim-button-cycle w-full py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-md"
             >
               <Sparkles className="w-4 h-4" />
               <span>View Recommended Remedies</span>

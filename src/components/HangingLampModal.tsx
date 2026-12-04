@@ -253,11 +253,7 @@ export function HangingLampModal({
               whileTap={{ scale: 0.95 }}
               transition={SPRING_BOUNCY}
               onClick={handlePullChain}
-              className={`mt-5 w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer flex items-center justify-center gap-2 ${
-                isLightsOn
-                  ? 'bg-[#064E2B] hover:bg-[#054424] text-white shadow-emerald-950/20'
-                  : 'bg-[#E5C143] hover:bg-[#F0CD4F] text-[#112318] shadow-amber-950/30'
-              }`}
+              className="anim-button-cycle mt-5 w-full py-2.5 px-4 rounded-xl border text-xs font-bold transition-all shadow-sm cursor-pointer flex items-center justify-center gap-2"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>

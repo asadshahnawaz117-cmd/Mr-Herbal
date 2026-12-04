@@ -76,6 +76,12 @@ export function HeroSection({
   const headlineParts = currentHero.headline.includes(',')
     ? currentHero.headline.split(',')
     : null;
+  const heroWordStagger = 0.34;
+  const heroLineOneDelay = 0.22;
+  const heroLineOneWordCount = headlineParts
+    ? `${headlineParts[0].trim()},`.split(/\s+/).length
+    : 0;
+  const heroLineTwoDelay = heroLineOneDelay + heroLineOneWordCount * heroWordStagger;
 
   return (
     <section
@@ -102,7 +108,7 @@ export function HeroSection({
           transition={SPRING_BOUNCY}
           onClick={handlePrev}
           aria-label="Previous hero slide"
-          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/50 hover:bg-[#E5C143] hover:text-[#0A2E1A] text-white flex items-center justify-center transition-colors shadow-md cursor-pointer"
+          className="anim-button-cycle absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full border flex items-center justify-center transition-colors shadow-md cursor-pointer"
         >
           <ChevronLeft className="w-5 h-5" />
         </motion.button>
@@ -114,7 +120,7 @@ export function HeroSection({
           transition={SPRING_BOUNCY}
           onClick={handleNext}
           aria-label="Next hero slide"
-          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/50 hover:bg-[#E5C143] hover:text-[#0A2E1A] text-white flex items-center justify-center transition-colors shadow-md cursor-pointer"
+          className="anim-button-cycle absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full border flex items-center justify-center transition-colors shadow-md cursor-pointer"
         >
           <ChevronRight className="w-5 h-5" />
         </motion.button>
@@ -153,7 +159,7 @@ export function HeroSection({
                 />
               </motion.div>
 
-              {/* 2. Then the Name / Headline Style Reveals with floating leaf badge ("phar is ka name style sa ata ha") */}
+              {/* 2. Then the Name / Headline Style Reveals word-by-word */}
               <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 sm:gap-4">
                 {/* Floating animated herbal leaf badge matching video */}
                 <motion.div
@@ -172,20 +178,24 @@ export function HeroSection({
                 </motion.div>
 
                 {headlineParts ? (
-                  <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.12] tracking-tight text-balance max-w-[360px]">
+                  <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.15] tracking-tight max-w-[440px]">
                     <KineticHeading
-                      text={`${headlineParts[0]},`}
-                      as="h1"
+                      text={`${headlineParts[0].trim()},`}
+                      as="span"
                       immediate
-                      delay={0.16}
-                      className="block text-white text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.12] tracking-tight font-serif"
+                      delay={heroLineOneDelay}
+                      wordStagger={heroWordStagger}
+                      wordDuration={0.44}
+                      className="block text-white text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.15] tracking-tight font-serif"
                     />
                     <KineticHeading
-                      text={headlineParts[1]}
-                      as="h1"
+                      text={headlineParts[1].trim()}
+                      as="span"
                       immediate
-                      delay={0.28}
-                      className="block text-[#F5CE3A] text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.12] tracking-tight font-serif drop-shadow-[0_2px_12px_rgba(245,206,58,0.3)]"
+                      delay={heroLineTwoDelay}
+                      wordStagger={heroWordStagger}
+                      wordDuration={0.44}
+                      className="block text-[#F5CE3A] text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.15] tracking-tight font-serif drop-shadow-[0_2px_12px_rgba(245,206,58,0.3)]"
                     />
                   </h1>
                 ) : (
@@ -193,8 +203,10 @@ export function HeroSection({
                     text={currentHero.headline}
                     as="h1"
                     immediate
-                    delay={0.18}
-                    className="text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.12] tracking-tight text-balance max-w-[360px] font-serif"
+                    delay={heroLineOneDelay}
+                    wordStagger={heroWordStagger}
+                    wordDuration={0.44}
+                    className="text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.15] tracking-tight max-w-[440px] font-serif"
                   />
                 )}
 

@@ -60,19 +60,10 @@ export function BestsellersSection({
               <button
                 type="button"
                 onClick={() => onSelectCategory('all')}
-                className={`relative px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  selectedCategory === 'all'
-                    ? 'text-white'
-                    : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                className={`anim-button-cycle relative px-3 py-1 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                  selectedCategory === 'all' ? 'ring-2 ring-[#064E2B]' : ''
                 }`}
               >
-                {selectedCategory === 'all' && (
-                  <motion.span
-                    layoutId="bestsellers-category-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-                    className="absolute inset-0 rounded-full bg-[#064E2B] z-0"
-                  />
-                )}
                 <span className="relative z-10">All Remedies</span>
               </button>
               {HEALTH_CATEGORIES.map((cat) => {
@@ -82,19 +73,10 @@ export function BestsellersSection({
                     key={cat.id}
                     type="button"
                     onClick={() => onSelectCategory(cat.id)}
-                    className={`relative px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                      active
-                        ? 'text-white'
-                        : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+                    className={`anim-button-cycle relative px-3 py-1 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                      active ? 'ring-2 ring-[#064E2B]' : ''
                     }`}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="bestsellers-category-pill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-                        className="absolute inset-0 rounded-full bg-[#064E2B] z-0"
-                      />
-                    )}
                     <span className="relative z-10">{cat.label}</span>
                   </button>
                 );
@@ -110,7 +92,7 @@ export function BestsellersSection({
               <button
                 type="button"
                 onClick={() => onSelectCategory('all')}
-                className="px-2.5 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-stone-800 font-semibold cursor-pointer"
+                className="anim-button-cycle px-2.5 py-0.5 rounded border font-semibold cursor-pointer"
               >
                 Show All
               </button>
@@ -132,7 +114,7 @@ export function BestsellersSection({
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={onResetFilters}
-              className="mt-3 px-4 py-2 rounded-lg bg-[#064E2B] text-white text-xs font-semibold cursor-pointer"
+              className="anim-button-cycle mt-3 px-4 py-2 rounded-lg border text-xs font-semibold cursor-pointer"
             >
               Reset Filters
             </motion.button>

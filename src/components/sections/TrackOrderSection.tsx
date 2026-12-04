@@ -291,9 +291,9 @@ export function TrackOrderSection({
                 setSearchFeedback('Live GPS signal refreshed. Courier is 1 stop away.');
                 setTimeout(() => setSearchFeedback(null), 3000);
               }}
-              className="w-full py-3 rounded-xl bg-[#16241B] hover:bg-black text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-xs"
+              className="anim-button-cycle w-full py-3 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-xs"
             >
-              <Package className="w-4 h-4 text-[#E5C143]" />
+              <Package className="w-4 h-4" />
               <span>Track package</span>
             </motion.button>
           </div>
@@ -450,9 +450,9 @@ export function TrackOrderSection({
                       whileTap={{ scale: 0.96 }}
                       transition={SPRING_BOUNCY}
                       onClick={handlePrintAgain}
-                      className="py-2.5 rounded-xl bg-black hover:bg-stone-900 border border-stone-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                      className="anim-button-cycle py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                     >
-                      <RotateCcw className="w-3.5 h-3.5 text-stone-300" />
+                      <RotateCcw className="w-3.5 h-3.5" />
                       <span>Print again</span>
                     </motion.button>
 

@@ -49,7 +49,7 @@ export function HealthCategoriesSection({
               whileTap={{ scale: 0.96 }}
               transition={SPRING_BOUNCY}
               onClick={onOpenSeparatePage}
-              className="inline-flex items-center text-xs font-bold text-[#064E2B] hover:underline underline-offset-4 absolute right-0 cursor-pointer"
+              className="anim-button-cycle inline-flex items-center px-3 py-1 rounded-full border text-xs font-bold absolute right-0 cursor-pointer shadow-xs"
             >
               Open Page &rarr;
             </motion.button>

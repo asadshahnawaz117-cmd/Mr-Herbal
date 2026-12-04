@@ -163,7 +163,7 @@ export function BulkAndRefillsSection({
                       whileTap={{ scale: 0.96 }}
                       transition={SPRING_BOUNCY}
                       onClick={onOpenBulkPage}
-                      className="text-xs font-bold text-[#064E2B] hover:underline underline-offset-4 cursor-pointer shrink-0"
+                      className="anim-button-cycle px-3 py-1 rounded-full border text-xs font-bold cursor-pointer shrink-0 shadow-xs"
                     >
                       Open Page &rarr;
                     </motion.button>
@@ -248,7 +248,7 @@ export function BulkAndRefillsSection({
                       whileTap={{ scale: 0.96 }}
                       transition={SPRING_BOUNCY}
                       onClick={onOpenRefillPage}
-                      className="text-xs font-bold text-[#064E2B] hover:underline underline-offset-4 cursor-pointer shrink-0"
+                      className="anim-button-cycle px-3 py-1 rounded-full border text-xs font-bold cursor-pointer shrink-0 shadow-xs"
                     >
                       Open Page &rarr;
                     </motion.button>

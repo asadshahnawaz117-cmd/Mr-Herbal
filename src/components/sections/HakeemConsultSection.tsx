@@ -99,7 +99,7 @@ export function HakeemConsultSection({
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.97 }}
               onClick={onOpenBlog}
-              className="px-4 py-2 rounded-lg border border-[#064E2B] text-[#064E2B] hover:bg-[#DCEEE1] text-xs font-bold transition-colors cursor-pointer"
+              className="anim-button-cycle px-4 py-2 rounded-lg border text-xs font-bold transition-colors cursor-pointer"
             >
               Read Hikmat Journal
             </motion.button>
@@ -108,7 +108,7 @@ export function HakeemConsultSection({
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.97 }}
               onClick={onBrowseRemedies}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="anim-button-cycle inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border text-xs font-bold transition-colors cursor-pointer"
             >
               <span>Browse Remedies</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -213,7 +213,7 @@ export function HakeemConsultSection({
                       type="button"
                       whileTap={{ scale: 0.97 }}
                       onClick={resetForm}
-                      className="px-5 py-2.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-sm font-semibold cursor-pointer"
+                      className="anim-button-cycle px-5 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
                     >
                       Book Another Session
                     </motion.button>
@@ -221,7 +221,7 @@ export function HakeemConsultSection({
                       type="button"
                       whileTap={{ scale: 0.97 }}
                       onClick={onBrowseRemedies}
-                      className="px-5 py-2.5 rounded-lg border border-stone-300 hover:bg-stone-50 text-stone-700 text-sm font-semibold cursor-pointer"
+                      className="anim-button-cycle px-5 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
                     >
                       Explore Herbal Remedies
                     </motion.button>

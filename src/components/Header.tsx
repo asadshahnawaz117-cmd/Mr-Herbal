@@ -10,6 +10,7 @@ import {
 } from '../data/catalog';
 import { KararLeafMark } from './Icons';
 import { EASE_PRO, MagneticButton, ScrollProgressHairline, SPRING_BOUNCY } from './MotionPrimitives';
+import { speakPhrase } from '../lib/speech';
 
 interface HeaderProps {
   searchQuery: string;
@@ -79,13 +80,19 @@ export function Header({
   }, []);
 
   const allMatches = searchSiteItems(searchQuery, products);
-  const dropdownMatches = allMatches.slice(0, 8);
+  const dropdownMatches = allMatches.slice(0, 20);
 
   const handleSelectEntry = (entry: SearchResultEntry, index: number) => {
     setSearchOpen(false);
     if (entry.id === 'page-backend' && onOpenBackend) {
+      speakPhrase('Page name is Admin Backend Portal');
       onOpenBackend();
       return;
+    }
+    if (entry.kind === 'page') {
+      speakPhrase(`Page name is ${entry.title}`);
+    } else {
+      speakPhrase(`Searching for ${entry.title}`);
     }
     onJumpToResult(entry, index);
   };
@@ -127,8 +134,18 @@ export function Header({
         clean === 'dashboard') &&
       onOpenBackend
     ) {
+      speakPhrase('Page name is Admin Backend Portal');
       onOpenBackend();
       return;
+    }
+
+    if (allMatches.length > 0) {
+      const top = allMatches[0];
+      if (top.kind === 'page') {
+        speakPhrase(`Page name is ${top.title}`);
+      } else {
+        speakPhrase(`Searching for ${top.title}`);
+      }
     }
 
     onSubmitSearch();
@@ -138,17 +155,9 @@ export function Header({
     if (!searchExpanded) {
       setSearchExpanded(true);
       setSearchOpen(true);
-      try {
-        if ('speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance('Hello sir, I can help you');
-          utterance.rate = 1.0;
-          utterance.pitch = 1.05;
-          window.speechSynthesis.speak(utterance);
-        }
-      } catch {
-        // ignore
-      }
+      speakPhrase('Hello sir, I can help you');
+    } else {
+      setSearchOpen((prev) => !prev);
     }
   };
 
@@ -166,13 +175,20 @@ export function Header({
 
     const quickPages = [
       { label: 'Home Storefront', id: 'home' },
+      { label: 'Shop by Health Category', id: 'categories' },
       { label: 'Herbal Remedies & Bestsellers', id: 'bestsellers' },
       { label: 'Jari Bootiyan (Bulk Herbs)', id: 'bulk-herbs' },
       { label: 'Custom Herbal Baskets', id: 'custom-baskets' },
-      { label: 'Combo Deals (Save 30%)', id: 'todays-deals' },
+      { label: "Today's Deals", id: 'todays-deals' },
+      { label: 'Bundle Deals', id: 'bundle-deals' },
+      { label: 'SuperDeals', id: 'super-deals' },
+      { label: 'Buy Again / Monthly Refills', id: 'monthly-refills' },
+      { label: 'Upcoming Formulations', id: 'upcoming' },
       { label: 'Book Hakeem Consultation', id: 'hakeem-consult' },
       { label: 'Hikmat Journal (Blog)', id: 'blog' },
       { label: 'Track Order Status', id: 'track' },
+      { label: 'About Us', id: 'about' },
+      { label: 'Our Policies', id: 'policies' },
       { label: 'Contact Us', id: 'contact' },
     ];
 
@@ -214,7 +230,7 @@ export function Header({
                               Rs. {entry.price.toLocaleString()}
                             </span>
                           ) : (
-                            <span className="text-[11px] font-bold text-[#064E2B] bg-[#DCEEE1] px-2 py-0.5 rounded shrink-0">
+                            <span className="anim-button-cycle text-[11px] font-bold px-2.5 py-1 rounded-full border shrink-0">
                               Go &rarr;
                             </span>
                           )}
@@ -226,9 +242,17 @@ export function Header({
                     type="button"
                     onClick={() => {
                       setSearchOpen(false);
+                      const top = allMatches[0];
+                      if (top) {
+                        speakPhrase(
+                          top.kind === 'page'
+                            ? `Page name is ${top.title}`
+                            : `Searching for ${top.title}`
+                        );
+                      }
                       onSubmitSearch();
                     }}
-                    className="w-full mt-2 px-4 py-2 bg-[#FAF4DF] hover:bg-[#EFE1B4] text-xs font-bold text-[#064E2B] text-center rounded-xl border border-stone-200 transition-colors cursor-pointer"
+                    className="anim-button-cycle w-full mt-2 px-4 py-2 text-xs font-bold text-center rounded-xl border transition-colors cursor-pointer"
                   >
                     Jump to item on page ({allMatches.length} {allMatches.length === 1 ? 'match' : 'matches'}) &rarr;
                   </button>
@@ -250,9 +274,10 @@ export function Header({
                         key={term}
                         type="button"
                         onClick={() => {
+                          speakPhrase(`Searching for ${term}`);
                           onSearchChange(term);
                         }}
-                        className="px-3 py-1.5 rounded-full bg-[#F2F8F4] hover:bg-[#E5EEF0] border border-emerald-900/10 text-xs font-bold text-[#064E2B] transition-colors cursor-pointer shadow-2xs"
+                        className="anim-button-cycle px-3 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer shadow-2xs"
                       >
                         {term}
                       </button>
@@ -272,6 +297,7 @@ export function Header({
                         onClick={() => {
                           setSearchOpen(false);
                           onSearchChange('');
+                          speakPhrase(`Page name is ${page.label}`);
                           const matchedNav = NAV_ITEMS.find((n) => n.pageId === page.id || n.id === page.id);
                           if (matchedNav) {
                             onSelectNav(matchedNav);
@@ -283,9 +309,9 @@ export function Header({
                             });
                           }
                         }}
-                        className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-stone-50 text-xs font-semibold text-stone-700 hover:text-[#064E2B] text-left transition-colors cursor-pointer group"
+                        className="anim-button-cycle flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-bold text-left transition-colors cursor-pointer group"
                       >
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#064E2B] group-hover:scale-125 transition-transform" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-current group-hover:scale-125 transition-transform shrink-0" />
                         <span className="truncate">{page.label}</span>
                       </button>
                     ))}
@@ -345,9 +371,9 @@ export function Header({
               transition={SPRING_BOUNCY}
               onClick={handleSearchButtonClick}
               aria-label="Open search"
-              className="w-11 h-11 rounded-full bg-[#064E2B] hover:bg-[#054424] text-white flex items-center justify-center shadow-md cursor-pointer border-2 border-[#E5C143]"
+              className="anim-button-cycle w-11 h-11 rounded-full flex items-center justify-center shadow-md cursor-pointer border-2"
             >
-              <Search className="w-5 h-5 text-white" />
+              <Search className="w-5 h-5" />
             </motion.button>
           ) : (
             <motion.form
@@ -366,7 +392,7 @@ export function Header({
                 value={searchQuery}
                 onFocus={() => setSearchOpen(true)}
                 onChange={(e) => handleInputChange(e.target.value)}
-                placeholder="Search remedies, SKU, herbs (e.g. Pure Shilajit)..."
+                placeholder="Search remedies, pages, herbs (e.g. a, b, Pure Shilajit)..."
                 aria-label="Search herbal products"
                 className="w-full h-11 pl-12 pr-20 rounded-full border border-[#064E2B]/40 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/20 transition-all shadow-md"
               />
@@ -394,7 +420,7 @@ export function Header({
                   }}
                   title="Search by voice"
                   aria-label="Voice search"
-                  className="w-8 h-8 rounded-full bg-[#EBF5EE] hover:bg-[#DCEEE1] text-[#064E2B] flex items-center justify-center transition-colors cursor-pointer"
+                  className="anim-button-cycle w-8 h-8 rounded-full border flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <Mic className="w-4 h-4" />
                 </button>
@@ -439,7 +465,7 @@ export function Header({
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.97 }}
               transition={{ duration: 0.15, ease: EASE_PRO }}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-stone-300 hover:border-[#064E2B] disabled:opacity-60 text-stone-700 hover:text-[#064E2B] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="anim-button-cycle inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border disabled:opacity-60 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>{signingIn ? 'Signing in...' : 'Sign In'}</span>
@@ -453,7 +479,7 @@ export function Header({
             whileTap={{ scale: 0.92 }}
             transition={SPRING_BOUNCY}
             aria-label={`Open shopping cart with ${cartCount} items`}
-            className="relative p-2 text-stone-700 hover:text-[#064E2B] transition-colors rounded-lg hover:bg-[#FAF4DF] focus-visible:ring-2 focus-visible:ring-[#064E2B] cursor-pointer"
+            className="anim-button-cycle relative p-2 border transition-colors rounded-lg focus-visible:ring-2 focus-visible:ring-[#064E2B] cursor-pointer"
           >
             <motion.span
               key={`cart-icon-${cartCount}`}
@@ -469,7 +495,7 @@ export function Header({
               initial={{ scale: 0.55, y: -4 }}
               animate={{ scale: 1, y: 0 }}
               transition={{ type: 'spring', stiffness: 520, damping: 18 }}
-              className="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-[#064E2B] text-white text-[11px] font-bold flex items-center justify-center tabular-nums shadow-xs"
+              className="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-[#064E2B] text-white text-[11px] font-bold flex items-center justify-center tabular-nums shadow-xs border border-[#E5C143]"
             >
               {cartCount}
             </motion.span>
@@ -482,9 +508,9 @@ export function Header({
               whileHover={{ scale: 1.05, y: -1 }}
               whileTap={{ scale: 0.95 }}
               transition={SPRING_BOUNCY}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg bg-[#EBF5EE] hover:bg-[#DCEEE1] border border-[#064E2B]/25 text-[#064E2B] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+              className="anim-button-cycle inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
             >
-              <Package className="w-4 h-4 text-[#064E2B]" />
+              <Package className="w-4 h-4" />
               <span className="hidden sm:inline">Track Package</span>
               <span className="sm:hidden">Track</span>
             </motion.button>
@@ -504,17 +530,13 @@ export function Header({
                   : 'Lights off (Night Mode) - Click to open hanging lamp'
               }
               aria-label="Toggle hanging lamp theme"
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-xs ${
-                isLightsOn
-                  ? 'bg-[#FAF4DF] hover:bg-[#F3E7C4] text-[#16241B] border border-[#E5C143]/60'
-                  : 'bg-[#182C20] hover:bg-[#20392A] text-[#FAF4DF] border border-[#E5C143]/40'
-              }`}
+              className="anim-button-cycle inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
             >
               <span className="relative flex items-center justify-center">
                 {isLightsOn ? (
-                  <Sun className="w-4 h-4 text-[#E5C143] animate-spin-slow" />
+                  <Sun className="w-4 h-4 animate-spin-slow" />
                 ) : (
-                  <Moon className="w-4 h-4 text-[#F5CE3A] fill-current" />
+                  <Moon className="w-4 h-4 fill-current" />
                 )}
               </span>
               <span className="hidden sm:inline">
@@ -529,7 +551,7 @@ export function Header({
           <MagneticButton
             onClick={onOpenWhatsApp}
             strength={4}
-            className="inline-flex items-center px-3 sm:px-5 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center px-3 sm:px-5 py-2.5 rounded-lg border text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Order on WhatsApp
           </MagneticButton>
@@ -544,9 +566,9 @@ export function Header({
             value={searchQuery}
             onFocus={() => setSearchOpen(true)}
             onChange={(e) => handleInputChange(e.target.value)}
-            placeholder="Search herbs, oils, baskets..."
+            placeholder="Search herbs, pages, baskets..."
             aria-label="Search herbal products"
-            className="w-full h-9 pl-3.5 pr-16 rounded-lg border border-stone-300 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B]"
+            className="w-full h-9 pl-3.5 pr-24 rounded-lg border border-stone-300 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B]"
           />
 
           {searchQuery && (
@@ -554,15 +576,25 @@ export function Header({
               type="button"
               onClick={() => onSearchChange('')}
               aria-label="Clear search"
-              className="absolute right-9 text-stone-400 hover:text-stone-700 p-1"
+              className="absolute right-16 text-stone-400 hover:text-stone-700 p-1"
             >
               <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {onOpenVoiceSearch && (
+            <button
+              type="button"
+              onClick={onOpenVoiceSearch}
+              aria-label="Voice search"
+              className="anim-button-cycle absolute right-9 w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer"
+            >
+              <Mic className="w-3.5 h-3.5" />
             </button>
           )}
           <button
             type="submit"
             aria-label="Submit search"
-            className="absolute right-1 w-7 h-7 rounded-md bg-[#064E2B] text-white flex items-center justify-center"
+            className="anim-button-cycle absolute right-1 w-7 h-7 rounded-md border flex items-center justify-center cursor-pointer"
           >
             <Search className="w-3.5 h-3.5" />
           </button>
@@ -574,9 +606,9 @@ export function Header({
       {/* Sub-navigation Green Strip */}
       <nav
         aria-label="Herbal formulations navigation"
-        className="w-full bg-[#064E2B] border-b-2 border-[#D6B038]"
+        className="w-full bg-[#064E2B] border-b-2 border-[#D6B038] py-1"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-start lg:justify-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-start lg:justify-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
           {NAV_ITEMS.map((item) => {
             const isActive = activeNavId === item.id;
             return (
@@ -586,20 +618,14 @@ export function Header({
                 whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.96 }}
                 transition={{ duration: 0.14 }}
-                onClick={() => onSelectNav(item)}
-                className={`group relative px-3.5 py-2 text-xs sm:text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  isActive
-                    ? 'text-[#112A1B] font-bold'
-                    : 'text-white/95 hover:text-[#E5C143] font-medium'
+                onClick={() => {
+                  speakPhrase(`Page name is ${item.label}`);
+                  onSelectNav(item);
+                }}
+                className={`anim-button-cycle group relative px-3.5 py-1.5 rounded-lg border text-xs sm:text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isActive ? 'font-extrabold ring-2 ring-white/80' : 'font-semibold'
                 }`}
               >
-                {isActive && (
-                  <motion.span
-                    layoutId="header-active-nav"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 bg-[#E5C143] z-0"
-                  />
-                )}
                 <span className="relative z-10">{item.label}</span>
               </motion.button>
             );

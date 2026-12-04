@@ -1,7 +1,8 @@
+import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { handleSendOrderEmail } from './api/send-order-email';
+import { handleSendOrderEmail } from './api/send-order-email.ts';
 
 async function startServer() {
   const app = express();

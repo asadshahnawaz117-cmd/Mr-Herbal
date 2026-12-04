@@ -4,16 +4,17 @@ import { MessageCircle, Sparkles, X, Mic } from 'lucide-react';
 import { EASE_PRO, SPRING_BOUNCY } from './MotionPrimitives';
 import { KararLeafMark } from './Icons';
 
+import { speakPhrase } from '../lib/speech';
+
 interface FloatingAIAssistantProps {
   onOpenVoiceSearch?: () => void;
 }
 
-// 3 Color cycling sequence every 2 seconds: Forest Green (#064E2B), Golden Amber (#E5C143), Emerald (#0D7340)
+// Strict 3-color cycling sequence every 2 seconds: Green (#064E2B), Yellow (#F5CE3A), Parrot (#65D01E)
 const CYCLE_COLORS = [
-  'bg-[#064E2B] border-[#0A6338] text-white', // Green
-  'bg-[#E5C143] border-[#F5D86A] text-[#112318]', // Yellow / Gold
-  'bg-[#10B981] border-[#34D399] text-white', // Parrot / Bright Emerald
-  'bg-[#D97706] border-[#F59E0B] text-white', // Amber Gold
+  'bg-[#064E2B] border-[#E5C143] text-white', // Green
+  'bg-[#F5CE3A] border-[#064E2B] text-[#112A1B]', // Yellow
+  'bg-[#65D01E] border-[#064E2B] text-[#0B2514]', // Parrot
 ];
 
 export function FloatingAIAssistant({ onOpenVoiceSearch }: FloatingAIAssistantProps) {
@@ -31,18 +32,7 @@ export function FloatingAIAssistant({ onOpenVoiceSearch }: FloatingAIAssistantPr
   const handleAssistantClick = () => {
     if (!isExpanded) {
       setIsExpanded(true);
-      // Speak greeting
-      try {
-        if ('speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-          const utterance = new SpeechSynthesisUtterance('Hello sir, I can help you');
-          utterance.rate = 1.0;
-          utterance.pitch = 1.05;
-          window.speechSynthesis.speak(utterance);
-        }
-      } catch {
-        // ignore
-      }
+      speakPhrase('Hello sir, I can help you');
     } else {
       if (onOpenVoiceSearch) {
         onOpenVoiceSearch();
@@ -95,9 +85,9 @@ export function FloatingAIAssistant({ onOpenVoiceSearch }: FloatingAIAssistantPr
                   setIsExpanded(false);
                   onOpenVoiceSearch();
                 }}
-                className="mt-3 w-full py-2 rounded-xl bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
+                className="anim-button-cycle mt-3 w-full py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
               >
-                <Mic className="w-3.5 h-3.5 text-[#E5C143]" />
+                <Mic className="w-3.5 h-3.5" />
                 <span>Start Voice Remedy Search</span>
               </button>
             )}

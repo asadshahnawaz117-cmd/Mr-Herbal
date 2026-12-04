@@ -75,19 +75,10 @@ export function BlogSection({
                 key={topic}
                 type="button"
                 onClick={() => setSelectedTopic(topic)}
-                className={`relative px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  active
-                    ? 'text-white'
-                    : 'bg-[#FAF4DF] border border-[#E5CE8B] text-[#112A1B] hover:bg-[#DCEEE1]'
+                className={`anim-button-cycle relative px-3.5 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer ${
+                  active ? 'ring-2 ring-[#064E2B]' : ''
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="blog-topic-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[#064E2B] z-0"
-                  />
-                )}
                 <span className="relative z-10">{topic}</span>
               </button>
             );
@@ -135,18 +126,18 @@ export function BlogSection({
                   </ul>
                 </div>
 
-                <div className="pt-2 flex items-center justify-between border-t border-stone-200/70">
+                <div className="pt-2 flex items-center justify-between gap-2 border-t border-stone-200/70">
                   <button
                     type="button"
                     onClick={onBookConsult}
-                    className="text-xs font-bold text-[#064E2B] hover:underline underline-offset-2 cursor-pointer"
+                    className="anim-button-cycle px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer"
                   >
-                    Ask Hakeem about this
+                    Ask Hakeem
                   </button>
                   <button
                     type="button"
                     onClick={onBrowseRemedies}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-stone-700 hover:text-[#064E2B] cursor-pointer"
+                    className="anim-button-cycle inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer"
                   >
                     <span>View Remedies</span>
                     <ArrowRight className="w-3.5 h-3.5" />

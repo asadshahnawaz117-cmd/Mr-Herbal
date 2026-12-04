@@ -340,10 +340,8 @@ export function CategoryDetailPage({
             <button
               type="button"
               onClick={() => onSelectCategory('all')}
-              className={`relative px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                selectedCategory === 'all'
-                  ? 'bg-[#064E2B] text-white shadow-sm ring-2 ring-[#064E2B]'
-                  : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
+              className={`anim-button-cycle relative px-4 py-2 rounded-full border text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                selectedCategory === 'all' ? 'ring-2 ring-[#064E2B] shadow-sm' : ''
               }`}
             >
               <Leaf className="w-3.5 h-3.5" />
@@ -357,10 +355,8 @@ export function CategoryDetailPage({
                   key={cat.id}
                   type="button"
                   onClick={() => onSelectCategory(cat.id)}
-                  className={`relative px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
-                    isActive
-                      ? 'bg-[#064E2B] text-white shadow-sm ring-2 ring-[#E5C143]'
-                      : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border border-stone-200'
+                  className={`anim-button-cycle relative px-3.5 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-2 shrink-0 ${
+                    isActive ? 'ring-2 ring-[#064E2B] shadow-sm font-bold' : ''
                   }`}
                 >
                   <img
@@ -370,12 +366,6 @@ export function CategoryDetailPage({
                     className="w-5 h-5 rounded-full object-contain bg-white"
                   />
                   <span>{cat.label}</span>
-                  {isActive && (
-                    <motion.span
-                      layoutId="category-active-dot"
-                      className="w-1.5 h-1.5 rounded-full bg-[#E5C143]"
-                    />
-                  )}
                 </button>
               );
             })}
@@ -445,7 +435,7 @@ export function CategoryDetailPage({
                   whileTap={{ scale: 0.97 }}
                   transition={SPRING_BOUNCY}
                   onClick={() => onConsultHakeem(categoryInfo.whatsappPrompt)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white text-xs sm:text-sm font-bold shadow-md cursor-pointer"
+                  className="anim-button-cycle inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border text-xs sm:text-sm font-bold shadow-md cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Free Hakeem Consultation on WhatsApp</span>
@@ -453,7 +443,7 @@ export function CategoryDetailPage({
 
                 <a
                   href="#category-products"
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold border border-white/20 transition-colors"
+                  className="anim-button-cycle inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-colors"
                 >
                   <span>View All Remedies ({filteredProducts.length})</span>
                   <ArrowRight className="w-4 h-4" />
@@ -520,7 +510,7 @@ export function CategoryDetailPage({
             <button
               type="button"
               onClick={() => onSelectCategory('all')}
-              className="mt-3 px-4 py-2 rounded-lg bg-[#064E2B] text-white text-xs font-semibold"
+              className="anim-button-cycle mt-3 px-4 py-2 rounded-lg border text-xs font-semibold cursor-pointer"
             >
               Show All Remedies
             </button>
@@ -639,11 +629,7 @@ export function CategoryDetailPage({
                           whileTap={{ scale: 0.94 }}
                           transition={SPRING_BOUNCY}
                           onClick={() => handleAdd(product)}
-                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                            isAdded
-                              ? 'bg-[#25D366] text-white'
-                              : 'bg-[#064E2B] hover:bg-[#054424] text-white shadow-xs'
-                          }`}
+                          className="anim-button-cycle inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors shadow-xs"
                         >
                           {isAdded ? (
                             <>
@@ -743,7 +729,7 @@ export function CategoryDetailPage({
                 <button
                   type="button"
                   onClick={() => onConsultHakeem(categoryInfo.whatsappPrompt)}
-                  className="w-full py-2 rounded-xl bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold transition-colors cursor-pointer text-center"
+                  className="anim-button-cycle w-full py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer text-center"
                 >
                   Ask Hakeem About Your Diet Plan
                 </button>
@@ -775,7 +761,7 @@ export function CategoryDetailPage({
             whileTap={{ scale: 0.96 }}
             transition={SPRING_BOUNCY}
             onClick={() => onConsultHakeem(categoryInfo.whatsappPrompt)}
-            className="inline-flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-[#25D366] hover:bg-[#20BD5A] text-white font-bold text-sm shadow-md cursor-pointer shrink-0"
+            className="anim-button-cycle inline-flex items-center gap-2.5 px-6 py-3 rounded-2xl border font-bold text-sm shadow-md cursor-pointer shrink-0"
           >
             <MessageCircle className="w-5 h-5" />
             <span>Chat with Hakeem on WhatsApp</span>

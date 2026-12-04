@@ -130,14 +130,14 @@ html.dark-mode .bg-stone-50 {
   background-color: #0A1910 !important;
 }
 
-html.dark-mode .text-\[\#16241B\],
-html.dark-mode .text-stone-900,
-html.dark-mode .text-stone-800 {
+html.dark-mode .text-\[\#16241B\]:not(.anim-button-cycle):not(.anim-sheen-btn),
+html.dark-mode .text-stone-900:not(.anim-button-cycle):not(.anim-sheen-btn),
+html.dark-mode .text-stone-800:not(.anim-button-cycle):not(.anim-sheen-btn) {
   color: #F5EFE3 !important;
 }
 
-html.dark-mode .text-stone-700,
-html.dark-mode .text-stone-600 {
+html.dark-mode .text-stone-700:not(.anim-button-cycle):not(.anim-sheen-btn),
+html.dark-mode .text-stone-600:not(.anim-button-cycle):not(.anim-sheen-btn) {
   color: #C7D5CB !important;
 }
 
@@ -169,31 +169,45 @@ html.dark-mode .bg-\[\#FAF4DF\] {
 }
 
 @keyframes btn-color-cycle {
-  0% {
+  0%, 28% {
     background-color: #064E2B; /* Forest Green */
     color: #FFFFFF;
+    border-color: #E5C143;
   }
-  25% {
-    background-color: #E5C143; /* Yellow / Gold */
-    color: #112318;
+  33.33%, 61.33% {
+    background-color: #F5CE3A; /* Yellow */
+    color: #112A1B;
+    border-color: #064E2B;
   }
-  50% {
-    background-color: #10B981; /* Parrot / Bright Emerald */
-    color: #FFFFFF;
-  }
-  75% {
-    background-color: #F59E0B; /* Amber Orange */
-    color: #112318;
+  66.66%, 94.66% {
+    background-color: #65D01E; /* Parrot */
+    color: #0B2514;
+    border-color: #064E2B;
   }
   100% {
     background-color: #064E2B; /* Forest Green */
     color: #FFFFFF;
+    border-color: #E5C143;
   }
 }
 
-.anim-button-cycle {
-  animation: btn-color-cycle 8s ease-in-out infinite;
+.anim-button-cycle,
+.anim-sheen-btn {
+  animation: btn-color-cycle 6s ease-in-out infinite !important;
 }
+
+.anim-button-cycle:hover,
+.anim-sheen-btn:hover {
+  filter: brightness(1.06);
+}
+
+.anim-button-cycle svg,
+.anim-sheen-btn svg,
+.anim-button-cycle span,
+.anim-sheen-btn span {
+  color: currentColor;
+}
+
 
 
 

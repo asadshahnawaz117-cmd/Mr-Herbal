@@ -62,6 +62,7 @@ import { PoliciesSection } from './components/sections/PoliciesSection';
 import { TrackOrderSection } from './components/sections/TrackOrderSection';
 import { BackendSection } from './components/sections/BackendSection';
 import { FooterSection } from './components/sections/FooterSection';
+import { speakPhrase } from './lib/speech';
 
 const PAGE_TITLES: Record<SectionPageId, string> = {
   home: 'Home Storefront',
@@ -565,6 +566,7 @@ export default function App() {
 
       if (entry.kind === 'page') {
         if (triggerPageOpen) {
+          speakPhrase(`Page name is ${entry.title}`);
           openPageAction(entry.pageAction);
 
         } else if (entry.pageAction.type === 'scroll') {
@@ -641,8 +643,10 @@ export default function App() {
 
   const openSearchEntryModal = (entry: SearchResultEntry) => {
     if (entry.kind === 'page') {
+      speakPhrase(`Page name is ${entry.title}`);
       openPageAction(entry.pageAction);
     } else if (entry.kind === 'product') {
+      speakPhrase(`Searching for ${entry.title}`);
       setActiveProduct(entry.product);
     } else if (entry.kind === 'basket') {
       setActiveBasketPreset(entry.basket);
@@ -800,7 +804,7 @@ export default function App() {
                             globalSearchResults.length;
                           jumpToSearchResult(globalSearchResults[prevIdx], prevIdx, true);
                         }}
-                        className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-xs font-bold text-stone-800 cursor-pointer"
+                        className="anim-button-cycle px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer"
                       >
                         &larr; Prev
                       </button>
@@ -811,7 +815,7 @@ export default function App() {
                             (activeSearchMatchIdx + 1) % globalSearchResults.length;
                           jumpToSearchResult(globalSearchResults[nextIdx], nextIdx, true);
                         }}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold cursor-pointer"
+                        className="anim-button-cycle px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer"
                       >
                         Next Match &rarr;
                       </button>
@@ -820,7 +824,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => openSearchEntryModal(currentMatch)}
-                    className="px-3 py-1.5 rounded-lg bg-[#E5C143] hover:bg-[#D8B135] text-[#112A1B] text-xs font-bold cursor-pointer"
+                    className="anim-button-cycle px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer"
                   >
                     {currentMatch.kind === 'page'
                       ? 'Open Page'
@@ -834,7 +838,7 @@ export default function App() {
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Clear search"
-                    className="p-1.5 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 cursor-pointer"
+                    className="anim-button-cycle p-1.5 rounded-lg border cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -851,7 +855,7 @@ export default function App() {
                       key={term}
                       type="button"
                       onClick={() => setSearchQuery(term)}
-                      className="px-2.5 py-0.5 rounded-full bg-white border border-[#064E2B]/30 hover:bg-[#DCEEE1] text-[#064E2B] text-xs font-bold cursor-pointer"
+                      className="anim-button-cycle px-2.5 py-0.5 rounded-full border text-xs font-bold cursor-pointer"
                     >
                       {term}
                     </button>
@@ -860,7 +864,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-stone-300 text-xs font-bold text-stone-700 cursor-pointer"
+                  className="anim-button-cycle inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>Clear</span>
@@ -888,9 +892,10 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setSelectedCategory('all');
+                  speakPhrase('Page name is Home Storefront');
                   navigateToSectionPage('home');
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                className="anim-button-cycle inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold shadow-xs transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>All Sections (Home)</span>
@@ -945,20 +950,14 @@ export default function App() {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => navigateToSectionPage(tab.id)}
-                    className={`relative px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
-                      active
-                        ? 'text-[#112A1B]'
-                        : 'bg-white border border-stone-200 text-stone-700 hover:bg-[#DCEEE1]'
+                    onClick={() => {
+                      speakPhrase(`Page name is ${tab.label}`);
+                      navigateToSectionPage(tab.id);
+                    }}
+                    className={`anim-button-cycle relative px-2.5 py-1 rounded-full border text-[11px] font-bold transition-colors cursor-pointer ${
+                      active ? 'ring-2 ring-[#064E2B]' : ''
                     }`}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="section-page-pill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className="absolute inset-0 rounded-full bg-[#E5C143] z-0"
-                      />
-                    )}
                     <span className="relative z-10">{tab.label}</span>
                   </button>
                 );
@@ -1270,7 +1269,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setCartOpen(true)}
-                className="text-[#E5C143] font-bold underline underline-offset-2 ml-1 cursor-pointer whitespace-nowrap"
+                className="anim-button-cycle px-2.5 py-1 rounded-lg border text-xs font-bold ml-1 cursor-pointer whitespace-nowrap"
               >
                 View Cart
               </button>
@@ -1317,14 +1316,14 @@ export default function App() {
                       setSignInError(null);
                       void handleSignIn();
                     }}
-                    className="flex-1 py-2.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+                    className="anim-button-cycle flex-1 py-2.5 rounded-lg border disabled:opacity-60 text-sm font-semibold cursor-pointer"
                   >
                     {signingIn ? 'Signing in...' : 'Try Google Sign-In Again'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setSignInError(null)}
-                    className="px-4 py-2.5 rounded-lg border border-stone-300 text-stone-700 text-sm font-semibold cursor-pointer"
+                    className="anim-button-cycle px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
                   >
                     Close
                   </button>
@@ -1364,7 +1363,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setInfoModal(null)}
-                  className="w-full py-2.5 rounded-lg bg-[#064E2B] text-white text-sm font-semibold cursor-pointer"
+                  className="anim-button-cycle w-full py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
                 >
                   Close
                 </button>
@@ -1432,6 +1431,7 @@ export default function App() {
       <VoiceSearchModal
         isOpen={isVoiceModalOpen}
         onClose={() => setIsVoiceModalOpen(false)}
+        onNavigatePage={(pageId) => navigateToSectionPage(pageId)}
         onSearchQuerySelect={(query) => {
           setSearchQuery(query);
           setActivePage('bestsellers');

@@ -1019,9 +1019,19 @@ export function getCategoryTargetId(categoryId: string): string {
   return `search-target-cat-${categoryId.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 }
 
-function matchesAllTokens(haystack: string, tokens: string[]): boolean {
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchesAllTokens(haystack: string, tokens: string[], singleLetterWordMatch = false): boolean {
   const normalized = haystack.toLowerCase();
-  return tokens.every((token) => normalized.includes(token));
+  return tokens.every((token) => {
+    if (singleLetterWordMatch && token.length === 1) {
+      const re = new RegExp(`(?:^|[\\s\\-('"])${escapeRegex(token)}`);
+      return re.test(normalized);
+    }
+    return normalized.includes(token);
+  });
 }
 
 export function searchSiteItems(
@@ -1032,13 +1042,21 @@ export function searchSiteItems(
   if (!clean) return [];
   const tokens = clean.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return [];
+  const isSingleChar = clean.length === 1;
 
-  const results: SearchResultEntry[] = [];
+  const productMatches: { score: number; entry: SearchResultEntry }[] = [];
+  const pageMatches: SearchResultEntry[] = [];
+  const otherMatches: SearchResultEntry[] = [];
 
   for (const page of SITE_PAGES) {
-    const haystack = `${page.title} ${page.subtitle} ${page.keywords}`;
-    if (matchesAllTokens(haystack, tokens)) {
-      results.push({
+    const primaryHaystack = `${page.title} ${page.subtitle}`;
+    const fullHaystack = `${primaryHaystack} ${page.keywords}`;
+    if (
+      isSingleChar
+        ? matchesAllTokens(primaryHaystack, tokens, true)
+        : matchesAllTokens(fullHaystack, tokens)
+    ) {
+      pageMatches.push({
         kind: 'page',
         id: page.id,
         targetId:
@@ -1057,7 +1075,6 @@ export function searchSiteItems(
   }
 
   for (const product of productPool) {
-
     const displaySection =
       product.section === 'bundle'
         ? 'Bundle Deals'
@@ -1080,34 +1097,48 @@ export function searchSiteItems(
         ? 'buy again monthly refill'
         : 'bestseller herbal remedy';
 
-    const haystack = [
-      product.name,
+    const nameAndIngredients = `${product.name} ${product.badgeLabel || ''} ${product.ingredients.join(' ')}`;
+    const fullHaystack = [
+      nameAndIngredients,
       product.subtitle || '',
-      product.badgeLabel || '',
       product.category,
       product.weight,
       product.description,
-      product.ingredients.join(' '),
       sectionKeywords,
       displaySection,
       String(product.price),
       product.image,
     ].join(' ');
 
-    if (matchesAllTokens(haystack, tokens)) {
-      results.push({
-        kind: 'product',
-        id: `prod-${product.id}`,
-        targetId: `search-target-prod-${product.id}`,
-        title: product.name,
-        subtitle: product.category,
-        displaySection,
-        image: product.image,
-        price: product.price,
-        product,
+    const matched = isSingleChar
+      ? matchesAllTokens(nameAndIngredients, tokens, true)
+      : matchesAllTokens(fullHaystack, tokens);
+
+    if (matched) {
+      const lowerName = product.name.toLowerCase();
+      const score = lowerName.startsWith(clean)
+        ? 3
+        : matchesAllTokens(product.name, tokens, true)
+        ? 2
+        : 1;
+      productMatches.push({
+        score,
+        entry: {
+          kind: 'product',
+          id: `prod-${product.id}`,
+          targetId: `search-target-prod-${product.id}`,
+          title: product.name,
+          subtitle: product.category,
+          displaySection,
+          image: product.image,
+          price: product.price,
+          product,
+        },
       });
     }
   }
+
+  productMatches.sort((a, b) => b.score - a.score);
 
   for (const basket of BASKET_PRESETS) {
     const includedText = basket.defaultProductIds
@@ -1116,18 +1147,15 @@ export function searchSiteItems(
       .map((p) => `${p.name} ${p.ingredients.join(' ')}`)
       .join(' ');
 
-    const haystack = [
-      basket.title,
-      basket.subtitle,
-      basket.category,
-      'custom herbal basket combo save 30%',
-      includedText,
-      String(basket.price),
-      basket.image,
-    ].join(' ');
+    const primaryBasket = `${basket.title} ${basket.subtitle} ${basket.category}`;
+    const fullBasket = `${primaryBasket} custom herbal basket combo save 30% ${includedText} ${basket.price}`;
 
-    if (matchesAllTokens(haystack, tokens)) {
-      results.push({
+    if (
+      isSingleChar
+        ? matchesAllTokens(primaryBasket, tokens, true)
+        : matchesAllTokens(fullBasket, tokens)
+    ) {
+      otherMatches.push({
         kind: 'basket',
         id: `basket-${basket.id}`,
         targetId: `search-target-basket-${basket.id}`,
@@ -1142,18 +1170,15 @@ export function searchSiteItems(
   }
 
   for (const upcoming of UPCOMING_PRODUCTS) {
-    const haystack = [
-      upcoming.name,
-      upcoming.subtitle,
-      upcoming.expectedRelease,
-      upcoming.benefits,
-      upcoming.ingredients.join(' '),
-      'upcoming coming soon new formulation',
-      upcoming.image,
-    ].join(' ');
+    const primaryUpcoming = `${upcoming.name} ${upcoming.subtitle}`;
+    const fullUpcoming = `${primaryUpcoming} ${upcoming.expectedRelease} ${upcoming.benefits} ${upcoming.ingredients.join(' ')} upcoming coming soon new formulation`;
 
-    if (matchesAllTokens(haystack, tokens)) {
-      results.push({
+    if (
+      isSingleChar
+        ? matchesAllTokens(primaryUpcoming, tokens, true)
+        : matchesAllTokens(fullUpcoming, tokens)
+    ) {
+      otherMatches.push({
         kind: 'upcoming',
         id: `upcoming-${upcoming.id}`,
         targetId: `search-target-upcoming-${upcoming.id}`,
@@ -1167,9 +1192,14 @@ export function searchSiteItems(
   }
 
   for (const cat of HEALTH_CATEGORIES) {
-    const haystack = `${cat.label} health category ${cat.image}`;
-    if (matchesAllTokens(haystack, tokens)) {
-      results.push({
+    const primaryCat = cat.label;
+    const fullCat = `${cat.label} health category ${cat.image}`;
+    if (
+      isSingleChar
+        ? matchesAllTokens(primaryCat, tokens, true)
+        : matchesAllTokens(fullCat, tokens)
+    ) {
+      otherMatches.push({
         kind: 'category',
         id: `cat-${cat.id}`,
         targetId: getCategoryTargetId(cat.id),
@@ -1182,5 +1212,9 @@ export function searchSiteItems(
     }
   }
 
-  return results;
+  return [
+    ...productMatches.map((m) => m.entry),
+    ...pageMatches,
+    ...otherMatches,
+  ];
 }

@@ -119,7 +119,7 @@ export function ContactSection({
                       setSentResult(null);
                       setEmail('');
                     }}
-                    className="flex-1 py-2.5 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-sm font-bold transition-colors cursor-pointer"
+                    className="anim-button-cycle flex-1 py-2.5 rounded-lg border text-sm font-bold transition-colors cursor-pointer"
                   >
                     Send Another Message
                   </motion.button>
@@ -128,7 +128,7 @@ export function ContactSection({
                       type="button"
                       whileTap={{ scale: 0.97 }}
                       onClick={onOpenWhatsApp}
-                      className="flex-1 py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="anim-button-cycle flex-1 py-2.5 rounded-lg border text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <MessageCircle className="w-4 h-4" />
                       <span>WhatsApp Desk</span>

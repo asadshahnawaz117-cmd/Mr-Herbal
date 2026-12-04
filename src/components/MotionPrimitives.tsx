@@ -68,11 +68,13 @@ export function RevealBlock({
 
 interface KineticHeadingProps {
   text: string;
-  as?: 'h1' | 'h2' | 'h3';
+  as?: 'h1' | 'h2' | 'h3' | 'span';
   className?: string;
   accentWord?: string;
   accentClassName?: string;
   delay?: number;
+  wordStagger?: number;
+  wordDuration?: number;
   immediate?: boolean;
 }
 
@@ -83,6 +85,8 @@ export function KineticHeading({
   accentWord,
   accentClassName = 'text-[#064E2B]',
   delay = 0,
+  wordStagger = 0.045,
+  wordDuration = 0.48,
   immediate = false,
 }: KineticHeadingProps) {
   const prefersReduced = useReducedMotion();
@@ -101,20 +105,20 @@ export function KineticHeading({
         return (
           <span
             key={`${word}-${idx}`}
-            className="inline-block overflow-hidden align-bottom pb-[0.06em] mr-[0.26em] last:mr-0"
+            className="inline-block overflow-hidden align-bottom pl-[0.08em] -ml-[0.08em] pr-[0.14em] pt-[0.06em] -mt-[0.06em] pb-[0.14em] -mb-[0.14em] mr-[0.12em] last:mr-0"
           >
             <motion.span
               className={`inline-block ${isAccent ? accentClassName : ''}`}
-              initial={{ y: '115%', opacity: 0, rotate: 2 }}
+              initial={{ y: '115%', opacity: 0, scale: 0.94 }}
               {...(immediate
-                ? { animate: { y: '0%', opacity: 1, rotate: 0 } }
+                ? { animate: { y: '0%', opacity: 1, scale: 1 } }
                 : {
-                    whileInView: { y: '0%', opacity: 1, rotate: 0 },
+                    whileInView: { y: '0%', opacity: 1, scale: 1 },
                     viewport: VIEWPORT_ONCE,
                   })}
               transition={{
-                duration: 0.48,
-                delay: delay + idx * 0.045,
+                duration: wordDuration,
+                delay: delay + idx * wordStagger,
                 ease: EASE_PRO,
               }}
             >

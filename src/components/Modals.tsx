@@ -357,7 +357,7 @@ export function CartDrawer({
                       <a
                         href={receiptImageUrl}
                         download={`Karar-Matab-Receipt-${confirmedPayload.orderId}.png`}
-                        className="py-2.5 px-3 rounded-xl border border-[#064E2B]/30 bg-[#FAF4DF] hover:bg-[#F3E9C6] text-[#064E2B] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                        className="anim-button-cycle py-2.5 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>Save Receipt PNG</span>
@@ -365,11 +365,11 @@ export function CartDrawer({
                     )}
                     <a
                       href={mailtoUrl}
-                      className="py-2.5 px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                      className="anim-button-cycle py-2.5 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
                     >
-                      <Mail className="w-3.5 h-3.5 text-[#064E2B]" />
+                      <Mail className="w-3.5 h-3.5" />
                       <span>Send via Gmail</span>
-                      <ExternalLink className="w-3 h-3 text-stone-400" />
+                      <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
 
@@ -377,7 +377,7 @@ export function CartDrawer({
                     type="button"
                     whileTap={{ scale: 0.98 }}
                     onClick={resetAndClose}
-                    className="w-full py-3 rounded-xl bg-[#064E2B] hover:bg-[#054424] text-white font-bold text-sm shadow-md transition-all cursor-pointer"
+                    className="anim-button-cycle w-full py-3 rounded-xl border font-bold text-sm shadow-md transition-all cursor-pointer"
                   >
                     Continue Browsing Remedies
                   </motion.button>
@@ -394,7 +394,7 @@ export function CartDrawer({
               <button
                 type="button"
                 onClick={resetAndClose}
-                className="inline-flex px-5 py-2.5 rounded-lg bg-[#064E2B] text-white text-sm font-semibold hover:bg-[#054424] transition-colors"
+                className="anim-button-cycle inline-flex px-5 py-2.5 rounded-lg border text-sm font-semibold transition-colors cursor-pointer"
               >
                 Browse Herbal Store
               </button>
@@ -588,7 +588,7 @@ export function CartDrawer({
                 <button
                   type="button"
                   onClick={onOpenWhatsApp}
-                  className="w-full py-3 rounded-xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
+                  className="anim-button-cycle w-full py-3 rounded-xl border font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
                 >
                   <MessageCircle className="w-5 h-5" />
                   <span>Order via WhatsApp Desk</span>
@@ -596,7 +596,7 @@ export function CartDrawer({
                 <button
                   type="button"
                   onClick={() => setStep('checkout')}
-                  className="w-full py-3 rounded-xl bg-[#064E2B] hover:bg-[#054424] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
+                  className="anim-button-cycle w-full py-3 rounded-xl border font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
                 >
                   <span>Email &amp; Cash on Delivery (COD)</span>
                 </button>
@@ -606,7 +606,7 @@ export function CartDrawer({
                 <button
                   type="button"
                   onClick={() => setStep('cart')}
-                  className="px-4 py-3 rounded-lg border border-stone-300 text-stone-700 font-semibold text-sm hover:bg-stone-100"
+                  className="anim-button-cycle px-4 py-3 rounded-lg border font-semibold text-sm cursor-pointer"
                 >
                   Back
                 </button>
@@ -614,7 +614,7 @@ export function CartDrawer({
                   type="submit"
                   form="cod-checkout-form"
                   disabled={submitting}
-                  className="flex-1 py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
+                  className="anim-button-cycle flex-1 py-3 rounded-lg border disabled:opacity-60 font-semibold text-sm transition-colors cursor-pointer"
                 >
                   {submitting ? 'Confirming & Sending Email...' : `Confirm COD Order (Rs. ${total.toLocaleString()})`}
                 </button>
@@ -780,7 +780,7 @@ export function CustomBasketModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 rounded-lg border border-stone-300 text-sm font-semibold text-stone-700 hover:bg-stone-100"
+            className="anim-button-cycle px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
           >
             Cancel
           </button>
@@ -1019,7 +1019,7 @@ export function RemedySessionModal({ open, onClose }: RemedySessionModalProps) {
             <button
               type="button"
               onClick={handleClose}
-              className="w-full py-2.5 rounded-lg bg-[#064E2B] text-white text-sm font-semibold hover:bg-[#054424]"
+              className="anim-button-cycle w-full py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
             >
               Done
             </button>
@@ -1095,7 +1095,7 @@ export function RemedySessionModal({ open, onClose }: RemedySessionModalProps) {
             </div>
             <button
               type="submit"
-              className="w-full py-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="anim-button-cycle w-full py-3 rounded-lg border text-sm font-semibold transition-colors cursor-pointer"
             >
               Confirm Remedy Session
             </button>
@@ -1231,7 +1231,7 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
                 href={whatsappDirectUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+                className="anim-button-cycle w-full py-2.5 rounded-lg border text-sm font-bold flex items-center justify-center gap-2 transition-colors"
               >
                 <MessageCircle className="w-4 h-4" />
                 <span>Open WhatsApp Chat Now</span>
@@ -1240,7 +1240,7 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
               <button
                 type="button"
                 onClick={() => { setSent(false); onClose(); }}
-                className="w-full py-2.5 rounded-lg bg-[#064E2B] text-white text-sm font-semibold cursor-pointer"
+                className="anim-button-cycle w-full py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
               >
                 Close
               </button>
@@ -1273,9 +1273,9 @@ export function WhatsAppOrderModal({ open, onClose, items }: WhatsAppOrderModalP
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="px-4 py-2.5 rounded-lg border border-stone-300 text-stone-700 text-xs font-semibold flex items-center gap-1.5 hover:bg-stone-100 cursor-pointer"
+                  className="anim-button-cycle px-4 py-2.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
-                  {copied ? <Check className="w-4 h-4 text-[#16A34A]" /> : <Copy className="w-4 h-4" />}
+                  {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                   {copied ? 'Copied' : 'Copy Text'}
                 </button>
                 <motion.button
@@ -1390,7 +1390,7 @@ export function UpcomingModal({ item, onClose }: UpcomingModalProps) {
               />
               <button
                 type="submit"
-                className="px-4 h-10 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                className="anim-button-cycle px-4 h-10 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <Bell className="w-3.5 h-3.5" />
                 Notify Me
