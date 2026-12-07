@@ -67,9 +67,20 @@ export function Header({
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const desktopSearchRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolled(window.scrollY > 24);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     if (!userEmail) {
@@ -93,6 +104,7 @@ export function Header({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAccountMenuOpen(false);
+        setMobileMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -356,7 +368,13 @@ export function Header({
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white shadow-xs">
+    <header
+      className={`sticky top-0 z-40 w-full transition-all duration-300 ${
+        isScrolled
+          ? 'bg-white shadow-md border-b border-stone-200'
+          : 'bg-white/75 backdrop-blur-md shadow-none border-b border-stone-200/40'
+      }`}
+    >
       <ScrollProgressHairline />
       {/* Top Green Announcement Strip with Shimmer */}
       <div className="relative w-full bg-[#064E2B] text-white text-[11px] sm:text-xs font-medium py-1.5 px-4 text-center overflow-hidden">
@@ -593,7 +611,7 @@ export function Header({
           >
             <motion.span
               key={`cart-icon-${cartCount}`}
-              initial={cartCount > 0 ? { rotate: -14, scale: 1.18 } : false}
+              initial={cartCount > 0 ? { rotate: -14, scale: 1.24 } : false}
               animate={{ rotate: 0, scale: 1 }}
               transition={SPRING_BOUNCY}
               className="inline-flex"
@@ -602,9 +620,9 @@ export function Header({
             </motion.span>
             <motion.span
               key={cartCount}
-              initial={{ scale: 0.55, y: -4 }}
-              animate={{ scale: 1, y: 0 }}
-              transition={{ type: 'spring', stiffness: 520, damping: 18 }}
+              initial={{ scale: 0.45, y: -5 }}
+              animate={{ scale: [0.45, 1.38, 0.94, 1], y: 0 }}
+              transition={{ duration: 0.38, ease: EASE_PRO }}
               className="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1 rounded-full bg-[#064E2B] text-white text-[11px] font-bold flex items-center justify-center tabular-nums shadow-xs border border-[#E5C143]"
             >
               {cartCount}
@@ -618,11 +636,10 @@ export function Header({
               whileHover={{ scale: 1.05, y: -1 }}
               whileTap={{ scale: 0.95 }}
               transition={SPRING_BOUNCY}
-              className="anim-button-cycle inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+              className="anim-button-cycle hidden sm:inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
             >
               <Package className="w-4 h-4" />
-              <span className="hidden sm:inline">Track Package</span>
-              <span className="sm:hidden">Track</span>
+              <span>Track Package</span>
             </motion.button>
           )}
 
@@ -640,7 +657,7 @@ export function Header({
                   : 'Lights off (Night Mode) - Click to open hanging lamp'
               }
               aria-label="Toggle hanging lamp theme"
-              className="anim-button-cycle inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+              className="anim-button-cycle hidden sm:inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
             >
               <span className="relative flex items-center justify-center">
                 {isLightsOn ? (
@@ -649,24 +666,46 @@ export function Header({
                   <Moon className="w-4 h-4 fill-current" />
                 )}
               </span>
-              <span className="hidden sm:inline">
-                {isLightsOn ? 'Lights on' : 'Lights off'}
-              </span>
-              <span className="sm:hidden">
-                {isLightsOn ? 'Lights on' : 'Lights off'}
-              </span>
+              <span>{isLightsOn ? 'Lights on' : 'Lights off'}</span>
             </motion.button>
           )}
 
-          <PWAInstallButton />
+          <div className="hidden sm:inline-flex">
+            <PWAInstallButton />
+          </div>
 
           <MagneticButton
             onClick={onOpenWhatsApp}
             strength={4}
-            className="inline-flex items-center px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="hidden sm:inline-flex items-center px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Order on WhatsApp
           </MagneticButton>
+
+          {/* Animated Mobile Hamburger-to-X Button */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            className="anim-button-cycle md:hidden w-10 h-10 rounded-lg border flex flex-col items-center justify-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <motion.span
+              animate={mobileMenuOpen ? { rotate: 45, y: 7 } : { rotate: 0, y: 0 }}
+              transition={{ duration: 0.22, ease: EASE_PRO }}
+              className="w-5 h-0.5 bg-white rounded-full block origin-center"
+            />
+            <motion.span
+              animate={mobileMenuOpen ? { opacity: 0, scaleX: 0 } : { opacity: 1, scaleX: 1 }}
+              transition={{ duration: 0.16, ease: EASE_PRO }}
+              className="w-5 h-0.5 bg-white rounded-full block"
+            />
+            <motion.span
+              animate={mobileMenuOpen ? { rotate: -45, y: -7 } : { rotate: 0, y: 0 }}
+              transition={{ duration: 0.22, ease: EASE_PRO }}
+              className="w-5 h-0.5 bg-white rounded-full block origin-center"
+            />
+          </button>
         </div>
       </div>
 
@@ -717,10 +756,12 @@ export function Header({
         {renderDropdown(searchOpen)}
       </div>
 
-      {/* Sub-navigation Green Strip */}
+      {/* Sub-navigation Green Strip (Desktop / Tablet) */}
       <nav
         aria-label="Herbal formulations navigation"
-        className="w-full bg-[#064E2B] border-b-2 border-[#D6B038] py-1"
+        className={`hidden md:block w-full border-b-2 border-[#D6B038] py-1 transition-colors duration-300 ${
+          isScrolled ? 'bg-[#064E2B]' : 'bg-[#064E2B]/92 backdrop-blur-sm'
+        }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-start lg:justify-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
           {NAV_ITEMS.map((item) => {
@@ -736,7 +777,7 @@ export function Header({
                   speakPhrase(`Page name is ${item.label}`);
                   onSelectNav(item);
                 }}
-                className={`anim-button-cycle group relative px-3.5 py-1.5 rounded-lg border text-xs sm:text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`anim-button-cycle nav-underline-hover group relative px-3.5 py-1.5 rounded-lg border text-xs sm:text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   isActive ? 'font-extrabold ring-2 ring-white/80' : 'font-semibold'
                 }`}
               >
@@ -746,6 +787,119 @@ export function Header({
           })}
         </div>
       </nav>
+
+      {/* Mobile Slide-In Navigation Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] md:hidden"
+          >
+            <motion.aside
+              role="dialog"
+              aria-modal="true"
+              aria-label="Mobile Navigation"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+              onClick={(e) => e.stopPropagation()}
+              className="ml-auto h-full w-80 max-w-[85vw] bg-white shadow-2xl flex flex-col overflow-hidden"
+            >
+              <div className="px-5 py-4 bg-[#054626] text-white flex items-center justify-between border-b border-[#E5C143]/50">
+                <div className="flex items-center gap-2">
+                  <KararLeafMark className="w-7 h-7" darkBg />
+                  <span className="font-extrabold text-sm tracking-wide">Karar Matab</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close mobile menu"
+                  className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                <nav className="space-y-1.5" aria-label="Mobile pages">
+                  {NAV_ITEMS.map((item, idx) => {
+                    const isActive = activeNavId === item.id;
+                    return (
+                      <motion.button
+                        key={item.id}
+                        type="button"
+                        initial={{ opacity: 0, x: 18 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.22, delay: idx * 0.03, ease: EASE_PRO }}
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          speakPhrase(`Page name is ${item.label}`);
+                          onSelectNav(item);
+                        }}
+                        className={`anim-button-cycle nav-underline-hover w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                          isActive ? 'ring-2 ring-[#E5C143]' : ''
+                        }`}
+                      >
+                        {item.label}
+                      </motion.button>
+                    );
+                  })}
+                </nav>
+
+                <div className="pt-3 border-t border-stone-200 space-y-2">
+                  {onOpenTrack && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenTrack();
+                      }}
+                      className="anim-button-cycle w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-bold cursor-pointer"
+                    >
+                      <Package className="w-4 h-4" />
+                      <span>Track Package</span>
+                    </button>
+                  )}
+
+                  {onOpenLampModal && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenLampModal();
+                      }}
+                      className="anim-button-cycle w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-bold cursor-pointer"
+                    >
+                      {isLightsOn ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                      <span>{isLightsOn ? 'Lights on' : 'Lights off'}</span>
+                    </button>
+                  )}
+
+                  <div className="flex justify-center">
+                    <PWAInstallButton />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenWhatsApp();
+                    }}
+                    className="anim-button-cycle w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-bold cursor-pointer"
+                  >
+                    <span>Order on WhatsApp</span>
+                  </button>
+                </div>
+              </div>
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 }

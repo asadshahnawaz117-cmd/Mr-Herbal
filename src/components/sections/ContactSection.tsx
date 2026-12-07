@@ -174,7 +174,7 @@ export function ContactSection({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Enter your name"
-                    className="w-full h-11 px-3.5 rounded-lg border border-stone-300 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15 transition-colors"
+                    className="w-full h-11 px-3.5 rounded-lg border border-stone-300 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/30 focus:bg-[#F4FAF6]/55 transition-all duration-200"
                   />
                 </div>
 
@@ -193,7 +193,7 @@ export function ContactSection({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full h-11 px-3.5 rounded-lg border border-stone-300 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15 transition-colors"
+                    className="w-full h-11 px-3.5 rounded-lg border border-stone-300 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/30 focus:bg-[#F4FAF6]/55 transition-all duration-200"
                   />
                 </div>
 
@@ -212,7 +212,7 @@ export function ContactSection({
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder="Write your message here..."
-                    className="w-full p-3.5 rounded-lg border border-stone-300 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/15 transition-colors"
+                    className="w-full p-3.5 rounded-lg border border-stone-300 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/30 focus:bg-[#F4FAF6]/55 transition-all duration-200"
                   />
                 </div>
 

@@ -11,6 +11,7 @@ import {
 import { handleAnalyzeProductImage } from './api/analyze-product-image.ts';
 import { handleVoiceTranscribe } from './api/voice-transcribe.ts';
 import { handleTts } from './api/tts.ts';
+import { handleCustomerAuth } from './api/customer-auth.ts';
 
 async function startServer() {
   const app = express();
@@ -50,6 +51,10 @@ async function startServer() {
 
   app.post('/api/send-order-email', async (req, res) => {
     await handleSendOrderEmail(req, res);
+  });
+
+  app.all('/api/customer-auth', async (req, res) => {
+    await handleCustomerAuth(req, res);
   });
 
   app.all('/api/*', (_req, res) => {

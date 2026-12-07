@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { CheckCircle2, X, ArrowLeft, Copy, Check, ExternalLink } from 'lucide-react';
+import { CheckCircle2, X, ArrowLeft, Mail, User as UserIcon, LogIn } from 'lucide-react';
 import { EASE_PRO, SPRING_BOUNCY } from './components/MotionPrimitives';
 import {
   CATALOG_PRODUCTS,
@@ -52,7 +52,8 @@ import {
 import { HangingLampModal } from './components/HangingLampModal';
 import { VoiceSearchModal } from './components/VoiceSearchModal';
 import { FloatingAIAssistant } from './components/FloatingAIAssistant';
-import { HologramIntroOverlay } from './components/HologramIntroOverlay';
+import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
+import { PageLeafLoader } from './components/PageLeafLoader';
 import { SearchCrownLogoOverlay } from './components/SearchCrownLogoOverlay';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { HeroSection } from './components/sections/HeroSection';
@@ -63,6 +64,7 @@ import { CustomBasketsSection } from './components/sections/CustomBasketsSection
 import { BulkAndRefillsSection } from './components/sections/BulkAndRefillsSection';
 import { BestsellersSection } from './components/sections/BestsellersSection';
 import { UpcomingSection } from './components/sections/UpcomingSection';
+import { TestimonialsSection } from './components/sections/TestimonialsSection';
 import { HakeemConsultSection } from './components/sections/HakeemConsultSection';
 import { BlogSection } from './components/sections/BlogSection';
 import { ContactSection } from './components/sections/ContactSection';
@@ -122,6 +124,43 @@ function isBackendLocation(): boolean {
     combined.includes('back and') ||
     combined.includes('admin')
   );
+}
+
+interface EmailAccountUser {
+  uid: string;
+  email: string;
+  displayName: string;
+}
+
+function isFirebaseAuthorizedHost(): boolean {
+  if (typeof window === 'undefined') return true;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.endsWith('.run.app') ||
+    host.endsWith('.firebaseapp.com') ||
+    host.endsWith('.web.app')
+  );
+}
+
+function readLocalAccountData<T>(key: string): T[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalAccountData<T>(key: string, items: T[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(items.slice(0, 100)));
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export default function App() {
@@ -184,8 +223,12 @@ export default function App() {
   const [adminBoxOpen, setAdminBoxOpen] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
-  const [signInErrorCode, setSignInErrorCode] = useState<string | null>(null);
-  const [copiedAuthDomain, setCopiedAuthDomain] = useState(false);
+  const [emailSession, setEmailSession] = useState<EmailAccountUser | null>(null);
+  const [emailAuthModalOpen, setEmailAuthModalOpen] = useState(false);
+  const [emailAuthName, setEmailAuthName] = useState('');
+  const [emailAuthEmail, setEmailAuthEmail] = useState('');
+  const [emailAuthSubmitting, setEmailAuthSubmitting] = useState(false);
+  const [emailAuthError, setEmailAuthError] = useState<string | null>(null);
 
   // Hanging Lamp / Lights Theme State (Lights On / Lights Off)
   const [isLightsOn, setIsLightsOn] = useState<boolean>(() => {
@@ -210,6 +253,9 @@ export default function App() {
   const pendingPublishTypeRef = useRef<'catalog' | 'settings' | 'reset' | null>(null);
   const cloudCustomizedRef = useRef(false);
   const signingInRef = useRef(false);
+  const customerTokenRef = useRef<string | null>(null);
+  const activeAccountUidRef = useRef<string | null>(null);
+  const prevPersistEmailUidRef = useRef<string | null>(null);
   const pendingSearchActionRef = useRef<(() => void) | null>(null);
   const latestProductsRef = useRef<ProductItem[]>(products);
   const latestSettingsRef = useRef<StoreSettings>(storeSettings);
@@ -222,6 +268,10 @@ export default function App() {
     latestSettingsRef.current = storeSettings;
   }, [storeSettings]);
 
+  const isFirebaseSignedIn = Boolean(currentUser && currentUser.emailVerified);
+  const activeUserEmail = currentUser?.email ?? emailSession?.email ?? null;
+  const activeUserName = currentUser?.displayName ?? emailSession?.displayName ?? null;
+  const isAccountSignedIn = Boolean(isFirebaseSignedIn || emailSession);
   const adminCloudReady = authReady && isVerifiedAdminUser(currentUser);
 
   const openVoiceAssistant = () => {
@@ -311,6 +361,19 @@ export default function App() {
       setCurrentUser(user);
       setAuthReady(true);
     });
+    void fetch('/api/customer-auth', {
+      method: 'GET',
+      credentials: 'include',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { authenticated?: boolean; user?: EmailAccountUser | null } | null) => {
+        if (data?.authenticated && data.user) {
+          setEmailSession(data.user);
+        }
+      })
+      .catch(() => {
+        // ignore session probe failures
+      });
     return () => unsubscribe();
   }, []);
 
@@ -368,44 +431,105 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!authReady || !currentUser || !currentUser.emailVerified) {
-      setSavedOrders([]);
-      setSavedConsultations([]);
+    if (isFirebaseSignedIn && currentUser) {
+      activeAccountUidRef.current = currentUser.uid;
+      void syncUserProfile(currentUser).catch((err) => {
+        console.error('Failed to sync profile:', err);
+      });
+
+      const unsubCart = subscribeCartItems(currentUser.uid, (items) => {
+        setCart(items);
+      });
+      const unsubOrders = subscribeUserOrders(currentUser.uid, (orders) => {
+        setSavedOrders(orders);
+      });
+      const unsubConsults = subscribeUserConsultations(currentUser.uid, (list) => {
+        setSavedConsultations(list);
+      });
+
+      return () => {
+        unsubCart();
+        unsubOrders();
+        unsubConsults();
+      };
+    }
+
+    if (emailSession) {
+      const uid = emailSession.uid;
+      const prevUid = activeAccountUidRef.current;
+      const switchingFromAnotherAccount = Boolean(prevUid && prevUid !== uid);
+      activeAccountUidRef.current = uid;
+      setSavedOrders(readLocalAccountData<OrderRecord>(`karar_cust_orders_${uid}`));
+      setSavedConsultations(readLocalAccountData<ConsultationRecord>(`karar_cust_consults_${uid}`));
+      const storedCart = readLocalAccountData<CartEntry>(`karar_cust_cart_${uid}`);
+      if (switchingFromAnotherAccount) {
+        setCart(storedCart);
+      } else {
+        setCart((prev) => {
+          if (storedCart.length === 0) {
+            if (prev.length > 0) {
+              writeLocalAccountData(`karar_cust_cart_${uid}`, prev);
+            }
+            return prev;
+          }
+          const merged = new Map<string, CartEntry>();
+          storedCart.forEach((item) => merged.set(item.id, item));
+          prev.forEach((item) => {
+            const existing = merged.get(item.id);
+            merged.set(
+              item.id,
+              existing ? { ...existing, quantity: Math.min(99, existing.quantity + item.quantity) } : item
+            );
+          });
+          return Array.from(merged.values());
+        });
+      }
       return;
     }
 
-    void syncUserProfile(currentUser).catch((err) => {
-      console.error('Failed to sync profile:', err);
-    });
+    activeAccountUidRef.current = null;
+    setSavedOrders([]);
+    setSavedConsultations([]);
+  }, [authReady, isFirebaseSignedIn, currentUser, emailSession]);
 
-    const unsubCart = subscribeCartItems(currentUser.uid, (items) => {
-      setCart(items);
-    });
-    const unsubOrders = subscribeUserOrders(currentUser.uid, (orders) => {
-      setSavedOrders(orders);
-    });
-    const unsubConsults = subscribeUserConsultations(currentUser.uid, (list) => {
-      setSavedConsultations(list);
-    });
+  useEffect(() => {
+    const currentUid = !isFirebaseSignedIn && emailSession ? emailSession.uid : null;
+    if (!currentUid) {
+      prevPersistEmailUidRef.current = null;
+      return;
+    }
+    if (prevPersistEmailUidRef.current !== currentUid) {
+      prevPersistEmailUidRef.current = currentUid;
+      return;
+    }
+    writeLocalAccountData(`karar_cust_cart_${currentUid}`, cart);
+  }, [cart, isFirebaseSignedIn, emailSession]);
 
-    return () => {
-      unsubCart();
-      unsubOrders();
-      unsubConsults();
-    };
-  }, [authReady, currentUser]);
+  const openEmailSignInModal = useCallback(() => {
+    primeSpeechOnUserClick();
+    setSignInError(null);
+    setEmailAuthError(null);
+    setEmailAuthName('');
+    setEmailAuthEmail('');
+    setEmailAuthModalOpen(true);
+  }, []);
 
   const handleSignIn = useCallback(async () => {
+    if (!isFirebaseAuthorizedHost()) {
+      openEmailSignInModal();
+      return;
+    }
     if (signingIn || signingInRef.current) return;
     signingInRef.current = true;
     primeSpeechOnUserClick();
     setSigningIn(true);
     setSignInError(null);
-    setSignInErrorCode(null);
     const localCartSnapshot = [...cart];
     try {
       const result = await signInWithPopup(auth, googleAuthProvider);
       if (result.user) {
+        setEmailSession(null);
+        customerTokenRef.current = null;
         if (result.user.emailVerified && localCartSnapshot.length > 0) {
           await Promise.allSettled(
             localCartSnapshot.map((item) => upsertCartItem(result.user.uid, item))
@@ -431,42 +555,86 @@ export default function App() {
         authCode === 'auth/cancelled-popup-request'
       ) {
         showToast('Sign-in cancelled', false);
-      } else if (authCode === 'auth/popup-blocked') {
-        console.warn('Google sign-in popup blocked:', authCode);
-        setSignInErrorCode(authCode);
-        setSignInError(
-          'Browser ne Google Sign-In popup block kar diya hai. Neeche "Try Google Sign-In Again" button dabayein ya browser mein popup allow karein.'
-        );
-      } else if (authCode === 'auth/unauthorized-domain') {
-        console.warn('Google sign-in unauthorized domain:', window.location.hostname);
-        setSignInErrorCode(authCode);
-        setSignInError(
-          `Yeh domain (${window.location.hostname}) Firebase Authentication mein authorized nahi hai. Is website link par kisi bhi email se Google Sign-In chalane ke liye neeche diya domain copy karein aur Firebase Console > Authentication > Settings > Authorized domains mein add karein.`
-        );
-      } else if (authCode === 'auth/operation-not-supported-in-this-environment') {
-        console.warn('Google sign-in environment limitation:', authCode);
-        setSignInErrorCode(authCode);
-        setSignInError(
-          'Is preview window mein Google popup support blocked hai — app ko browser ke naye tab mein khol kar Sign In karein.'
-        );
-      } else if (authCode === 'auth/operation-not-allowed') {
-        console.warn('Google sign-in provider disabled:', authCode);
-        setSignInError(
-          'Firebase Authentication mein Google Sign-In provider enable nahi hai. Firebase Console > Authentication > Sign-in method mein Google ko enable karein.'
-        );
+      } else if (
+        authCode === 'auth/unauthorized-domain' ||
+        authCode === 'auth/popup-blocked' ||
+        authCode === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        openEmailSignInModal();
       } else if (authCode === 'auth/network-request-failed') {
         console.warn('Google sign-in network failure:', authCode);
         setSignInError('Internet connection issue — please check your network and try again.');
       } else {
         console.warn('Google sign-in error:', authCode || error);
-        const msg = error instanceof Error ? error.message : 'Unable to sign in right now.';
-        setSignInError(`Sign-in failed (${authCode || 'error'}): ${msg}`);
+        openEmailSignInModal();
       }
     } finally {
       signingInRef.current = false;
       setSigningIn(false);
     }
-  }, [signingIn, cart, showToast]);
+  }, [signingIn, cart, showToast, openEmailSignInModal]);
+
+  const handleEmailSignInSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (emailAuthSubmitting) return;
+      const cleanEmail = emailAuthEmail.trim().toLowerCase();
+      const cleanName = emailAuthName.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+        setEmailAuthError('Sahih email address darj karein (maslan: name@gmail.com).');
+        return;
+      }
+
+      primeSpeechOnUserClick();
+      setEmailAuthSubmitting(true);
+      setEmailAuthError(null);
+
+      try {
+        const resp = await fetch('/api/customer-auth', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'KararMatabApp',
+          },
+          credentials: 'include',
+          body: JSON.stringify({
+            action: 'login',
+            name: cleanName,
+            email: cleanEmail,
+          }),
+        });
+        const data = (await resp.json()) as {
+          ok?: boolean;
+          user?: EmailAccountUser;
+          token?: string;
+          error?: string;
+        };
+
+        if (!resp.ok || !data.ok || !data.user) {
+          setEmailAuthError(data.error || 'Email sign in mein masla aaya — dobara koshish karein.');
+          return;
+        }
+
+        if (currentUser) {
+          await signOut(auth).catch(() => {});
+        }
+        customerTokenRef.current = data.token || null;
+        setEmailSession(data.user);
+        setEmailAuthModalOpen(false);
+        setEmailAuthName('');
+        setEmailAuthEmail('');
+
+        const signedInName = data.user.displayName;
+        speakSignInGreeting(signedInName);
+        showToast(`Aap ki yeh website ${signedInName} ke naam se sign in hui hai`, false);
+      } catch {
+        setEmailAuthError('Server se connection nahi ho saka — dobara koshish karein.');
+      } finally {
+        setEmailAuthSubmitting(false);
+      }
+    },
+    [emailAuthSubmitting, emailAuthEmail, emailAuthName, currentUser, showToast]
+  );
 
   const flushPendingCloudPublish = useCallback(
     async (explicitMode?: 'catalog' | 'settings' | 'reset') => {
@@ -570,8 +738,22 @@ export default function App() {
   const handleSignOut = useCallback(async () => {
     try {
       setSignInError(null);
-      setSignInErrorCode(null);
-      await signOut(auth);
+      customerTokenRef.current = null;
+      activeAccountUidRef.current = null;
+      prevPersistEmailUidRef.current = null;
+      setEmailSession(null);
+      await Promise.allSettled([
+        signOut(auth),
+        fetch('/api/customer-auth', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'KararMatabApp',
+          },
+          credentials: 'include',
+          body: JSON.stringify({ action: 'logout' }),
+        }),
+      ]);
       setCart([]);
       setSavedOrders([]);
       setSavedConsultations([]);
@@ -580,6 +762,47 @@ export default function App() {
       console.warn('Sign-out error:', error);
     }
   }, [showToast]);
+
+  const handleBookConsultation = useCallback(
+    async (payload: {
+      patientName: string;
+      phone: string;
+      concern: string;
+      slot: string;
+      notes?: string;
+    }): Promise<string | null> => {
+      if (isFirebaseSignedIn && currentUser) {
+        return createConsultationRecord(currentUser.uid, payload);
+      }
+      if (emailSession) {
+        const consultId = `HC-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+        const nextRec: ConsultationRecord = {
+          consultId,
+          userId: emailSession.uid,
+          patientName: payload.patientName,
+          phone: payload.phone,
+          concern: payload.concern,
+          slot: payload.slot,
+          notes: payload.notes,
+          status: 'scheduled',
+          createdAt: null,
+        };
+        const updatedConsults = [nextRec, ...savedConsultations].slice(0, 50);
+        setSavedConsultations(updatedConsults);
+        writeLocalAccountData(`karar_cust_consults_${emailSession.uid}`, updatedConsults);
+        const adminList = readLocalAccountData<Record<string, unknown>>('mrherbal_admin_consults');
+        adminList.unshift({
+          ...nextRec,
+          userEmail: emailSession.email,
+          createdAt: new Date().toISOString(),
+        });
+        writeLocalAccountData('mrherbal_admin_consults', adminList);
+        return consultId;
+      }
+      return null;
+    },
+    [isFirebaseSignedIn, currentUser, emailSession, savedConsultations]
+  );
 
   const addProductToCart = (product: ProductItem, qty = 1) => {
     const existing = cart.find((i) => i.id === product.id);
@@ -958,7 +1181,7 @@ export default function App() {
             adminCloudReady={adminCloudReady}
             cloudSyncing={cloudSyncing}
             hasPendingCloudPublish={hasPendingCloudPublish}
-            currentGoogleEmail={currentUser?.email ?? null}
+            currentGoogleEmail={activeUserEmail}
             onConnectAdminGoogle={handleSignIn}
             onPublishCloudNow={() => void flushPendingCloudPublish('catalog')}
           />
@@ -983,9 +1206,11 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {showHologramIntro && (
-        <HologramIntroOverlay onComplete={() => setShowHologramIntro(false)} />
-      )}
+      <AnimatePresence>
+        {showHologramIntro && (
+          <PageLeafLoader onComplete={() => setShowHologramIntro(false)} />
+        )}
+      </AnimatePresence>
       {searchLogoTransition && (
         <SearchCrownLogoOverlay
           key={searchLogoTransition.key}
@@ -994,7 +1219,12 @@ export default function App() {
           onComplete={handleSearchLogoComplete}
         />
       )}
-      <div className="min-h-screen flex flex-col bg-white text-[#16241B]">
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: showHologramIntro ? 0 : 1 }}
+        transition={{ duration: 0.45, ease: EASE_PRO }}
+        className="min-h-screen flex flex-col bg-white text-[#16241B]"
+      >
       <Header
         searchQuery={searchQuery}
         onSearchChange={handleSearchChange}
@@ -1057,8 +1287,8 @@ export default function App() {
         onOpenBackend={() => navigateToSectionPage('backend')}
         announcementText={storeSettings.announcementText}
         products={products}
-        userEmail={currentUser?.email ?? null}
-        userName={currentUser?.displayName ?? null}
+        userEmail={activeUserEmail}
+        userName={activeUserName}
         signingIn={signingIn}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
@@ -1467,6 +1697,18 @@ export default function App() {
               highlightedTargetId={highlightedTargetId}
               onSelectUpcoming={(u) => setActiveUpcoming(u)}
             />
+
+            <TestimonialsSection />
+
+            <HakeemConsultSection
+              highlightedTargetId={highlightedTargetId}
+              onBrowseRemedies={() => navigateToSectionPage('bestsellers')}
+              onOpenBlog={() => navigateToSectionPage('blog')}
+              isSignedIn={isAccountSignedIn}
+              savedConsultations={savedConsultations}
+              onSignIn={handleSignIn}
+              onBookConsultation={handleBookConsultation}
+            />
           </>
         )}
 
@@ -1560,13 +1802,10 @@ export default function App() {
             highlightedTargetId={highlightedTargetId}
             onBrowseRemedies={() => navigateToSectionPage('bestsellers')}
             onOpenBlog={() => navigateToSectionPage('blog')}
-            isSignedIn={Boolean(currentUser && currentUser.emailVerified)}
+            isSignedIn={isAccountSignedIn}
             savedConsultations={savedConsultations}
             onSignIn={handleSignIn}
-            onBookConsultation={async (payload) => {
-              if (!currentUser || !currentUser.emailVerified) return null;
-              return createConsultationRecord(currentUser.uid, payload);
-            }}
+            onBookConsultation={handleBookConsultation}
           />
         )}
 
@@ -1710,6 +1949,115 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
+        {emailAuthModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="email-signin-title"
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.2, ease: EASE_PRO }}
+              className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-stone-200"
+            >
+              <div className="px-5 py-4 bg-[#054626] text-white flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <LogIn className="w-5 h-5 text-[#E5C143]" />
+                  <h3 id="email-signin-title" className="text-base font-bold">
+                    Sign In with Any Email
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEmailAuthModalOpen(false)}
+                  aria-label="Close sign-in dialog"
+                  className="p-1 hover:bg-white/10 rounded cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <form onSubmit={(e) => void handleEmailSignInSubmit(e)} className="p-5 space-y-4">
+                <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                  Apna naam aur koi bhi email (Gmail, Yahoo, Outlook) likh kar foran Sign In karein.
+                </p>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="email-auth-name" className="block text-xs font-bold text-stone-700">
+                    Your Name
+                  </label>
+                  <div className="relative">
+                    <UserIcon className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="email-auth-name"
+                      type="text"
+                      value={emailAuthName}
+                      onChange={(e) => setEmailAuthName(e.target.value)}
+                      placeholder="Maslan: Asad, Ali, Bilal..."
+                      maxLength={80}
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900 focus:outline-none focus:border-[#054626] focus:ring-2 focus:ring-[#054626]/20"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="email-auth-email" className="block text-xs font-bold text-stone-700">
+                    Email Address
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="email-auth-email"
+                      type="email"
+                      required
+                      autoFocus
+                      value={emailAuthEmail}
+                      onChange={(e) => {
+                        setEmailAuthEmail(e.target.value);
+                        if (emailAuthError) setEmailAuthError(null);
+                      }}
+                      placeholder="secondemail@gmail.com"
+                      maxLength={254}
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-stone-300 text-sm text-stone-900 focus:outline-none focus:border-[#054626] focus:ring-2 focus:ring-[#054626]/20"
+                    />
+                  </div>
+                </div>
+
+                {emailAuthError && (
+                  <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                    {emailAuthError}
+                  </p>
+                )}
+
+                <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                  <button
+                    type="submit"
+                    disabled={emailAuthSubmitting}
+                    className="anim-button-cycle flex-1 py-2.5 rounded-xl border disabled:opacity-60 text-sm font-bold cursor-pointer"
+                  >
+                    {emailAuthSubmitting ? 'Signing In...' : 'Sign In'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEmailAuthModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl border border-stone-300 bg-stone-50 hover:bg-stone-100 text-stone-700 text-sm font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
         {signInError && (
           <motion.div
             initial={{ opacity: 0 }}
@@ -1727,14 +2075,11 @@ export default function App() {
               transition={{ duration: 0.2, ease: EASE_PRO }}
               className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
             >
-              <div className="px-5 py-4 bg-[#064E2B] text-white flex items-center justify-between">
-                <h3 className="text-base font-bold">Google Sign-In</h3>
+              <div className="px-5 py-4 bg-[#054626] text-white flex items-center justify-between">
+                <h3 className="text-base font-bold">Account Sign-In</h3>
                 <button
                   type="button"
-                  onClick={() => {
-                    setSignInError(null);
-                    setSignInErrorCode(null);
-                  }}
+                  onClick={() => setSignInError(null)}
                   className="p-1 hover:bg-white/10 rounded cursor-pointer"
                 >
                   <X className="w-5 h-5" />
@@ -1742,82 +2087,22 @@ export default function App() {
               </div>
               <div className="p-5 space-y-4">
                 <p className="text-sm text-stone-700 leading-relaxed">{signInError}</p>
-                {signInErrorCode === 'auth/unauthorized-domain' && typeof window !== 'undefined' && (
-                  <div className="p-3.5 rounded-xl bg-[#F4F8F5] border border-[#064E2B]/20 space-y-2.5">
-                    <p className="text-xs font-semibold text-[#16241B] leading-relaxed">
-                      <strong>Steps:</strong> 1) Neeche <strong>Copy Domain</strong> dabayein &rarr; 2){' '}
-                      <strong>Open Firebase Authorized Domains</strong> kholein &rarr; 3){' '}
-                      <strong>Add domain</strong> par click karke paste aur Save karein.
-                    </p>
-                    <div className="flex items-center justify-between gap-2">
-                      <code className="text-xs font-bold text-[#064E2B] bg-white px-2.5 py-1.5 rounded-lg border border-[#064E2B]/15 truncate">
-                        {window.location.hostname}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(window.location.hostname);
-                            setCopiedAuthDomain(true);
-                            setTimeout(() => setCopiedAuthDomain(false), 2200);
-                          } catch {
-                            // ignore clipboard failure
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-xs font-bold text-stone-800 shrink-0 cursor-pointer"
-                      >
-                        {copiedAuthDomain ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Copy Domain</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                    <a
-                      href="https://ais-pre-of2hbbr5i2w4awwgbzp6eh-839130189617.asia-northeast1.run.app"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-[#054626] hover:bg-[#075E34] text-white text-xs font-bold transition-colors border border-[#E5C143]/60"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Open Working Link (Any Email Login)</span>
-                    </a>
-                    <a
-                      href="https://console.firebase.google.com/project/gen-lang-client-0722203857/authentication/settings"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#054626]/30 bg-white hover:bg-stone-50 text-[#054626] text-xs font-bold transition-colors"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Open Firebase Authorized Domains</span>
-                    </a>
-                  </div>
-                )}
                 <div className="flex flex-col sm:flex-row flex-wrap gap-2.5">
                   <button
                     type="button"
-                    disabled={signingIn}
                     onClick={() => {
                       setSignInError(null);
-                      setSignInErrorCode(null);
-                      void handleSignIn();
+                      openEmailSignInModal();
                     }}
-                    className="anim-button-cycle flex-1 py-2.5 rounded-lg border disabled:opacity-60 text-sm font-semibold cursor-pointer"
+                    className="anim-button-cycle flex-1 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
                   >
-                    {signingIn ? 'Signing in...' : 'Try Google Sign-In Again'}
+                    Sign In with Email
                   </button>
-                  {currentUser && (
+                  {isAccountSignedIn && (
                     <button
                       type="button"
                       onClick={() => {
                         setSignInError(null);
-                        setSignInErrorCode(null);
                         void handleSignOut();
                       }}
                       className="anim-button-cycle px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
@@ -1827,10 +2112,7 @@ export default function App() {
                   )}
                   <button
                     type="button"
-                    onClick={() => {
-                      setSignInError(null);
-                      setSignInErrorCode(null);
-                    }}
+                    onClick={() => setSignInError(null)}
                     className="anim-button-cycle px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
                   >
                     Close
@@ -1892,15 +2174,37 @@ export default function App() {
           setCartOpen(false);
           setWhatsappOpen(true);
         }}
-        isSignedIn={Boolean(currentUser && currentUser.emailVerified)}
-        userEmail={currentUser?.email || null}
+        isSignedIn={isAccountSignedIn}
+        userEmail={activeUserEmail}
         savedOrders={savedOrders}
         onSignIn={handleSignIn}
         onPlaceOrder={async (payload) => {
-          if (currentUser && currentUser.emailVerified) {
+          if (isFirebaseSignedIn && currentUser) {
             return createOrderRecord(currentUser.uid, payload);
           }
-          return saveGuestOrderRecord(payload);
+          const orderId = saveGuestOrderRecord({
+            ...payload,
+            customerEmail: payload.customerEmail || emailSession?.email,
+          });
+          if (emailSession) {
+            const newOrder: OrderRecord = {
+              orderId,
+              userId: emailSession.uid,
+              customerName: payload.customerName,
+              phone: payload.phone,
+              city: payload.city,
+              address: payload.address,
+              itemsSummary: payload.itemsSummary,
+              itemsCount: payload.itemsCount,
+              totalAmount: payload.totalAmount,
+              status: 'pending',
+              createdAt: null,
+            };
+            const updatedOrders = [newOrder, ...savedOrders].slice(0, 50);
+            setSavedOrders(updatedOrders);
+            writeLocalAccountData(`karar_cust_orders_${emailSession.uid}`, updatedOrders);
+          }
+          return orderId;
         }}
       />
 
@@ -1985,6 +2289,10 @@ export default function App() {
         }}
       />
 
+      <FloatingWhatsAppButton
+        onClick={() => setWhatsappOpen(true)}
+      />
+
       <FloatingAIAssistant
         onOpenVoiceSearch={openVoiceAssistant}
       />
@@ -2003,14 +2311,14 @@ export default function App() {
             adminCloudReady={adminCloudReady}
             cloudSyncing={cloudSyncing}
             hasPendingCloudPublish={hasPendingCloudPublish}
-            currentGoogleEmail={currentUser?.email ?? null}
+            currentGoogleEmail={activeUserEmail}
             onConnectAdminGoogle={handleSignIn}
             onPublishCloudNow={() => void flushPendingCloudPublish('catalog')}
           />
         )}
       </AnimatePresence>
       <OfflineIndicator />
-      </div>
+      </motion.div>
     </MotionConfig>
   );
 }

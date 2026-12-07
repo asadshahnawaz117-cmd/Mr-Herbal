@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { ShieldCheck, Sprout, Truck, Headset } from 'lucide-react';
+import { ShieldCheck, Sprout, Users, Headset } from 'lucide-react';
 import { ProductItem } from '../../data/catalog';
 import {
   AnimatedCounter,
@@ -52,13 +52,13 @@ export function BulkAndRefillsSection({
                 transition={{ duration: 0.35 }}
                 className="shrink-0"
               >
-                <ShieldCheck className="w-8 h-8 text-[#F2B729]" strokeWidth={2} />
+                <Users className="w-8 h-8 text-[#F2B729]" strokeWidth={2} />
               </motion.div>
               <div className="leading-tight">
-                <p className="text-sm sm:text-base font-extrabold text-[#F5CE3A]">
-                  <AnimatedCounter to={100} suffix="%" />
+                <p className="text-base sm:text-lg font-extrabold text-[#F5CE3A]">
+                  <AnimatedCounter to={1000} suffix="+" formatLocale duration={1.45} />
                 </p>
-                <p className="text-xs text-emerald-50">Pure Jari Bootiyan</p>
+                <p className="text-xs text-emerald-50">Satisfied Customers</p>
               </div>
             </motion.div>
           </StaggerItem>
@@ -76,7 +76,7 @@ export function BulkAndRefillsSection({
                 <Sprout className="w-8 h-8 text-[#F2B729]" strokeWidth={2} />
               </motion.div>
               <div className="leading-tight">
-                <p className="text-sm sm:text-base font-extrabold text-[#F5CE3A]">
+                <p className="text-base sm:text-lg font-extrabold text-[#F5CE3A]">
                   <AnimatedCounter to={500} suffix="+" duration={1.35} />
                 </p>
                 <p className="text-xs text-emerald-50">Herbal Formulations</p>
@@ -90,15 +90,17 @@ export function BulkAndRefillsSection({
               className="group flex items-center justify-center gap-3 px-4 cursor-default"
             >
               <motion.div
-                whileHover={{ x: [0, 5, 0] }}
+                whileHover={{ rotate: [-6, 6, 0] }}
                 transition={{ duration: 0.35 }}
                 className="shrink-0"
               >
-                <Truck className="w-8 h-8 text-[#F2B729]" strokeWidth={2} />
+                <ShieldCheck className="w-8 h-8 text-[#F2B729]" strokeWidth={2} />
               </motion.div>
               <div className="leading-tight">
-                <p className="text-sm sm:text-base font-extrabold text-[#F5CE3A]">Cash</p>
-                <p className="text-xs text-emerald-50">on Delivery</p>
+                <p className="text-base sm:text-lg font-extrabold text-[#F5CE3A]">
+                  <AnimatedCounter to={100} suffix="%" duration={1.15} />
+                </p>
+                <p className="text-xs text-emerald-50">Pure Jari Bootiyan</p>
               </div>
             </motion.div>
           </StaggerItem>
@@ -116,7 +118,7 @@ export function BulkAndRefillsSection({
                 <Headset className="w-8 h-8 text-[#F2B729]" strokeWidth={2} />
               </motion.div>
               <div className="leading-tight">
-                <p className="text-sm sm:text-base font-extrabold text-[#F5CE3A]">
+                <p className="text-base sm:text-lg font-extrabold text-[#F5CE3A]">
                   <AnimatedCounter to={24} suffix="H" duration={0.95} />
                 </p>
                 <p className="text-xs text-emerald-50">Hakeem Support</p>
@@ -184,9 +186,9 @@ export function BulkAndRefillsSection({
                         <TiltCard
                           id={targetId}
                           maxTilt={9}
-                          lift={-5}
-                          className={`group scroll-mt-44 rounded-xl p-1 transition-shadow ${
-                            isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF] shadow-lg scale-105' : ''
+                          lift={-8}
+                          className={`group scroll-mt-44 rounded-xl p-1 transition-all duration-300 ${
+                            isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF] shadow-lg scale-105' : 'hover:shadow-[0_16px_32px_-10px_rgba(6,78,43,0.26)]'
                           }`}
                         >
                           <button
@@ -269,9 +271,9 @@ export function BulkAndRefillsSection({
                         <TiltCard
                           id={targetId}
                           maxTilt={9}
-                          lift={-5}
-                          className={`group scroll-mt-44 rounded-xl p-1 transition-shadow ${
-                            isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF] shadow-lg scale-105' : ''
+                          lift={-8}
+                          className={`group scroll-mt-44 rounded-xl p-1 transition-all duration-300 ${
+                            isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF] shadow-lg scale-105' : 'hover:shadow-[0_16px_32px_-10px_rgba(6,78,43,0.26)]'
                           }`}
                         >
                           <button

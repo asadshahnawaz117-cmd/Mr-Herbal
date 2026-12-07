@@ -134,24 +134,24 @@ export function BestsellersSection({
                   <motion.div
                     key={product.id}
                     layout
-                    initial={{ opacity: 0, y: 24, scale: 0.92 }}
+                    initial={{ opacity: 0, y: 26, scale: 0.94 }}
                     whileInView={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.92 }}
                     viewport={{ once: true, amount: 0.08 }}
                     transition={{
-                      duration: 0.44,
-                      delay: Math.min(index * 0.045, 0.28),
+                      duration: 0.46,
+                      delay: Math.min(index * 0.055, 0.34),
                       ease: EASE_PRO,
                     }}
                   >
                     <TiltCard
                       id={targetId}
                       maxTilt={9}
-                      lift={-6}
-                      className={`group h-full bg-white rounded-xl border p-2.5 flex flex-col justify-between transition-shadow scroll-mt-44 ${
+                      lift={-8}
+                      className={`group h-full bg-white rounded-xl border p-2.5 flex flex-col justify-between transition-all duration-300 scroll-mt-44 ${
                         isMatched
                           ? 'border-[#E5C143] ring-4 ring-[#E5C143] shadow-xl scale-[1.03]'
-                          : 'border-stone-200/90 hover:border-[#064E2B]/35 hover:shadow-lg'
+                          : 'border-stone-200/90 hover:border-[#064E2B]/40 hover:shadow-[0_18px_36px_-10px_rgba(6,78,43,0.28)]'
                       }`}
                     >
                       <div>
@@ -209,8 +209,9 @@ export function BestsellersSection({
 
                       <motion.button
                         type="button"
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.94 }}
+                        animate={isAdded ? { scale: [1, 0.9, 1.07, 1] } : { scale: 1 }}
+                        whileHover={{ scale: 1.03 }}
+                        whileTap={{ scale: 0.91 }}
                         transition={SPRING_BOUNCY}
                         onClick={() => handleAdd(product)}
                         className={`anim-sheen-btn w-full py-2 rounded-lg text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 ${
@@ -223,10 +224,10 @@ export function BestsellersSection({
                           {isAdded ? (
                             <motion.span
                               key="added"
-                              initial={{ scale: 0.7, opacity: 0 }}
+                              initial={{ scale: 0.65, opacity: 0 }}
                               animate={{ scale: 1, opacity: 1 }}
-                              exit={{ scale: 0.7, opacity: 0 }}
-                              transition={{ duration: 0.16 }}
+                              exit={{ scale: 0.65, opacity: 0 }}
+                              transition={SPRING_BOUNCY}
                               className="inline-flex items-center gap-1"
                             >
                               <Check className="w-3.5 h-3.5" />

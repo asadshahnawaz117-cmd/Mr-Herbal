@@ -47,6 +47,93 @@
   }
 }
 
+@keyframes herb-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(8px, -16px, 0) rotate(5deg);
+  }
+  66% {
+    transform: translate3d(-7px, -9px, 0) rotate(-4deg);
+  }
+}
+
+@keyframes herb-float-reverse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-10px, -18px, 0) rotate(-7deg);
+  }
+}
+
+@keyframes hero-cta-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(229, 193, 67, 0.55), 0 8px 22px rgba(5, 70, 38, 0.42);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(229, 193, 67, 0), 0 10px 28px rgba(229, 193, 67, 0.45);
+  }
+}
+
+@keyframes whatsapp-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.58;
+  }
+  70% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.anim-herb-float {
+  animation: herb-float 7.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.anim-herb-float-slow {
+  animation: herb-float-reverse 9.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.anim-hero-cta-pulse {
+  animation: hero-cta-pulse 2.4s ease-in-out infinite;
+}
+
+.anim-whatsapp-pulse {
+  animation: whatsapp-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.nav-underline-hover {
+  position: relative;
+}
+
+.nav-underline-hover::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: #E5C143;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.nav-underline-hover:hover::after,
+.nav-underline-hover:focus-visible::after {
+  transform: scaleX(1);
+}
+
 .anim-sheen-btn {
   position: relative;
   overflow: hidden;
@@ -81,7 +168,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .anim-sheen-btn:hover::after,
-  .anim-ribbon-shimmer {
+  .anim-ribbon-shimmer,
+  .anim-herb-float,
+  .anim-herb-float-slow,
+  .anim-hero-cta-pulse,
+  .anim-whatsapp-pulse {
     animation: none !important;
   }
 }

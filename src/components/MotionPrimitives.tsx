@@ -203,7 +203,7 @@ export function TiltCard({
   className = '',
   id,
   maxTilt = 8,
-  lift = -6,
+  lift = -8,
   glareColor = 'rgba(229, 193, 67, 0.22)',
 }: TiltCardProps) {
   const prefersReduced = useReducedMotion();
@@ -340,18 +340,20 @@ interface AnimatedCounterProps {
   prefix?: string;
   duration?: number;
   className?: string;
+  formatLocale?: boolean;
 }
 
 export function AnimatedCounter({
   to,
   suffix = '',
   prefix = '',
-  duration = 1.15,
+  duration = 1.25,
   className = '',
+  formatLocale = false,
 }: AnimatedCounterProps) {
   const prefersReduced = useReducedMotion();
   const ref = useRef<HTMLSpanElement>(null);
-  const isInView = useInView(ref, { once: true, amount: 0.3 });
+  const isInView = useInView(ref, { once: true, amount: 0.25 });
   const [val, setVal] = useState(prefersReduced ? to : 0);
 
   useEffect(() => {
@@ -368,10 +370,12 @@ export function AnimatedCounter({
     return () => controls.stop();
   }, [isInView, to, duration, prefersReduced]);
 
+  const formatted = formatLocale ? val.toLocaleString() : String(val);
+
   return (
     <span ref={ref} className={`tabular-nums ${className}`}>
       {prefix}
-      {val}
+      {formatted}
       {suffix}
     </span>
   );

@@ -57,6 +57,7 @@ export function HeroSection({
   });
   const imageParallaxY = useTransform(scrollYProgress, [0, 1], [0, 38]);
   const textParallaxY = useTransform(scrollYProgress, [0, 1], [0, 18]);
+  const leafParallaxY = useTransform(scrollYProgress, [0, 1], [0, -28]);
 
   const handlePrev = () => {
     setDirection(-1);
@@ -76,12 +77,21 @@ export function HeroSection({
   const headlineParts = currentHero.headline.includes(',')
     ? currentHero.headline.split(',')
     : null;
-  const heroWordStagger = 0.34;
-  const heroLineOneDelay = 0.22;
+  const heroWordStagger = 0.08;
+  const heroLineOneDelay = 0.16;
   const heroLineOneWordCount = headlineParts
     ? `${headlineParts[0].trim()},`.split(/\s+/).length
     : 0;
   const heroLineTwoDelay = heroLineOneDelay + heroLineOneWordCount * heroWordStagger;
+
+  const floatingLeaves = [
+    { top: '12%', left: '6%', size: 'w-7 h-7', delay: '0s', slow: false, opacity: 'opacity-20' },
+    { top: '70%', left: '14%', size: 'w-9 h-9', delay: '1.1s', slow: true, opacity: 'opacity-15' },
+    { top: '18%', left: '46%', size: 'w-6 h-6', delay: '0.6s', slow: true, opacity: 'opacity-20' },
+    { top: '76%', left: '52%', size: 'w-8 h-8', delay: '1.8s', slow: false, opacity: 'opacity-15' },
+    { top: '14%', right: '8%', size: 'w-9 h-9', delay: '0.9s', slow: false, opacity: 'opacity-20' },
+    { top: '68%', right: '10%', size: 'w-7 h-7', delay: '2.1s', slow: true, opacity: 'opacity-15' },
+  ];
 
   return (
     <section
@@ -90,6 +100,30 @@ export function HeroSection({
       aria-label="Featured herbal promotion"
       className="relative bg-gradient-to-r from-[#03361B] via-[#064E2B] to-[#075331] text-white overflow-hidden scroll-mt-40"
     >
+      {/* Floating herbal leaves & sprigs in background with gentle scroll parallax */}
+      {!prefersReduced && (
+        <motion.div
+          aria-hidden="true"
+          style={{ y: leafParallaxY }}
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
+          {floatingLeaves.map((leaf, idx) => (
+            <div
+              key={idx}
+              style={{
+                top: leaf.top,
+                left: leaf.left,
+                right: leaf.right,
+                animationDelay: leaf.delay,
+              }}
+              className={`absolute ${leaf.slow ? 'anim-herb-float-slow' : 'anim-herb-float'} ${leaf.opacity}`}
+            >
+              <Leaf className={`${leaf.size} text-[#E5C143] fill-[#E5C143]/25`} />
+            </div>
+          ))}
+        </motion.div>
+      )}
+
       {/* Ambient botanical radial depth glow */}
       {!prefersReduced && (
         <motion.div
@@ -140,12 +174,12 @@ export function HeroSection({
               style={prefersReduced ? undefined : { y: textParallaxY }}
               className="lg:col-span-6 space-y-4 text-center lg:text-left"
             >
-              {/* 1. First the Signature Script Animates ("pala sine ata ha") */}
+              {/* 1. Staggered fade-up signature script */}
               <motion.div
                 key={`sig-${currentHero.id}`}
-                initial={{ opacity: 0, scale: 0.72, x: -24, rotate: -4 }}
-                animate={{ opacity: 1, scale: 1, x: 0, rotate: 0 }}
-                transition={{ duration: 0.52, ease: EASE_PRO }}
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.48, delay: 0.05, ease: EASE_PRO }}
                 className="flex items-center justify-center lg:justify-start gap-2.5 select-none"
               >
                 <span className="font-serif italic font-normal text-3xl sm:text-4xl lg:text-[40px] text-[#F5CE3A] tracking-wide drop-shadow-[0_2px_10px_rgba(245,206,58,0.4)]">
@@ -154,22 +188,26 @@ export function HeroSection({
                 <motion.span
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
-                  transition={{ duration: 0.6, delay: 0.18, ease: EASE_PRO }}
+                  transition={{ duration: 0.55, delay: 0.14, ease: EASE_PRO }}
                   className="h-[2px] w-14 bg-gradient-to-r from-[#F5CE3A] via-[#E5C143]/70 to-transparent origin-left inline-block"
                 />
               </motion.div>
 
-              {/* 2. Then the Name / Headline Style Reveals word-by-word */}
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 sm:gap-4">
-                {/* Floating animated herbal leaf badge matching video */}
+              {/* 2. Staggered fade-up Headline */}
+              <motion.div
+                initial={{ opacity: 0, y: 22 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.52, delay: 0.14, ease: EASE_PRO }}
+                className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 sm:gap-4"
+              >
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.6 }}
+                  initial={{ opacity: 0, scale: 0.7 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.15, ...SPRING_BOUNCY }}
+                  transition={{ delay: 0.16, ...SPRING_BOUNCY }}
                   className="shrink-0"
                 >
                   <motion.div
-                    animate={{ y: [0, -7, 0], rotate: [0, 4, 0, -4, 0] }}
+                    animate={prefersReduced ? undefined : { y: [0, -7, 0], rotate: [0, 4, 0, -4, 0] }}
                     transition={{ repeat: Infinity, duration: 4.8, ease: 'easeInOut' }}
                     className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#E5C143]/20 border-2 border-[#E5C143] backdrop-blur-xs flex items-center justify-center shadow-[0_0_20px_rgba(229,193,67,0.35)]"
                   >
@@ -185,7 +223,7 @@ export function HeroSection({
                       immediate
                       delay={heroLineOneDelay}
                       wordStagger={heroWordStagger}
-                      wordDuration={0.44}
+                      wordDuration={0.42}
                       className="block text-white text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.15] tracking-tight font-serif"
                     />
                     <KineticHeading
@@ -194,7 +232,7 @@ export function HeroSection({
                       immediate
                       delay={heroLineTwoDelay}
                       wordStagger={heroWordStagger}
-                      wordDuration={0.44}
+                      wordDuration={0.42}
                       className="block text-[#F5CE3A] text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.15] tracking-tight font-serif drop-shadow-[0_2px_12px_rgba(245,206,58,0.3)]"
                     />
                   </h1>
@@ -205,15 +243,15 @@ export function HeroSection({
                     immediate
                     delay={heroLineOneDelay}
                     wordStagger={heroWordStagger}
-                    wordDuration={0.44}
+                    wordDuration={0.42}
                     className="text-3xl sm:text-4xl lg:text-[44px] font-bold leading-[1.15] tracking-tight max-w-[440px] font-serif"
                   />
                 )}
 
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.5, rotate: -22 }}
+                  initial={{ opacity: 0, scale: 0.65, rotate: -14 }}
                   animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                  transition={{ ...SPRING_BOUNCY, delay: 0.2 }}
+                  transition={{ ...SPRING_BOUNCY, delay: 0.22 }}
                 >
                   <SunburstBadge
                     top={currentHero.badgeTop}
@@ -221,23 +259,19 @@ export function HeroSection({
                     bottom={currentHero.badgeBottom}
                   />
                 </motion.div>
-              </div>
+              </motion.div>
 
-              {/* 3. Interactive Buttons with Color Transition ("button ma rang tabdal hota ha") */}
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.26, ease: EASE_PRO }}
-                className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-1"
-              >
-                {/* Primary Button: Gold to Emerald color transition */}
+              {/* 3. Sequential Staggered Fade-Up CTA Buttons with pulse/glow on Shop Now */}
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-1">
                 <motion.button
                   type="button"
                   onClick={onShopDeals}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.44, delay: 0.28, ease: EASE_PRO }}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  transition={SPRING_BOUNCY}
-                  className="anim-sheen-btn group relative px-6 py-2.5 rounded-full bg-[#F5CE3A] hover:bg-[#064E2B] text-[#112A1B] hover:text-white border-2 border-transparent hover:border-[#F5CE3A] font-bold text-sm shadow-[0_6px_20px_rgba(245,206,58,0.35)] hover:shadow-[0_8px_24px_rgba(6,78,43,0.5)] transition-all duration-300 whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1.5"
+                  className="anim-sheen-btn anim-hero-cta-pulse group relative px-6 py-2.5 rounded-full border-2 font-bold text-sm transition-all duration-300 whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <span>{currentHero.primaryCta}</span>
                   <span className="inline-block transition-transform duration-200 group-hover:translate-x-1">
@@ -245,21 +279,22 @@ export function HeroSection({
                   </span>
                 </motion.button>
 
-                {/* Secondary Button: Glass to Solid Gold transition */}
                 <motion.button
                   type="button"
                   onClick={onBookRemedy}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.44, delay: 0.38, ease: EASE_PRO }}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  transition={SPRING_BOUNCY}
-                  className="anim-sheen-btn group relative px-6 py-2.5 rounded-full border-2 border-white/70 bg-white/5 hover:bg-[#F5CE3A] text-white hover:text-[#112A1B] hover:border-[#F5CE3A] font-bold text-sm shadow-xs hover:shadow-[0_6px_22px_rgba(245,206,58,0.45)] transition-all duration-300 whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1.5"
+                  className="anim-sheen-btn group relative px-6 py-2.5 rounded-full border-2 font-bold text-sm shadow-xs transition-all duration-300 whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <span>{currentHero.secondaryCta}</span>
                   <span className="inline-block transition-transform duration-200 group-hover:translate-x-1">
                     &rarr;
                   </span>
                 </motion.button>
-              </motion.div>
+              </div>
             </motion.div>
 
             {/* 4. Hero Bottles & Mortar Pestle Image Style Entrance ("img style sa ate ha") */}

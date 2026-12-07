@@ -119,9 +119,9 @@ export function TodaysDealsSection({
                       <TiltCard
                         id={targetId}
                         maxTilt={8}
-                        lift={-5}
-                        className={`group flex flex-col items-start text-left scroll-mt-44 rounded-xl p-1 transition-shadow ${
-                          isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF]/60 shadow-lg scale-[1.02]' : ''
+                        lift={-8}
+                        className={`group flex flex-col items-start text-left scroll-mt-44 rounded-xl p-1 transition-all duration-300 ${
+                          isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF]/60 shadow-lg scale-[1.02]' : 'hover:shadow-[0_16px_32px_-10px_rgba(6,78,43,0.26)]'
                         }`}
                       >
                         <button
@@ -202,9 +202,9 @@ export function TodaysDealsSection({
                       <TiltCard
                         id={targetId}
                         maxTilt={8}
-                        lift={-5}
-                        className={`group flex flex-col items-start text-left scroll-mt-44 rounded-xl p-1 transition-shadow ${
-                          isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF]/60 shadow-lg scale-[1.02]' : ''
+                        lift={-8}
+                        className={`group flex flex-col items-start text-left scroll-mt-44 rounded-xl p-1 transition-all duration-300 ${
+                          isMatched ? 'ring-4 ring-[#E5C143] bg-[#FAF4DF]/60 shadow-lg scale-[1.02]' : 'hover:shadow-[0_16px_32px_-10px_rgba(6,78,43,0.26)]'
                         }`}
                       >
                         <button

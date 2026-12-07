@@ -2,7 +2,7 @@ import { FormEvent, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Calendar, CheckCircle2, Clock, Leaf, PhoneCall, ShieldCheck, ArrowRight } from 'lucide-react';
 import { ConsultationRecord } from '../../lib/db';
-import { AnimatedCheckmark, EASE_PRO, KineticHeading, MagneticButton, RevealBlock, StaggerGrid, StaggerItem } from '../MotionPrimitives';
+import { AnimatedCheckmark, EASE_PRO, KineticHeading, MagneticButton, RevealBlock, SPRING_BOUNCY, StaggerGrid, StaggerItem } from '../MotionPrimitives';
 
 interface HakeemConsultSectionProps {
   highlightedTargetId?: string | null;
@@ -201,9 +201,14 @@ export function HakeemConsultSection({
                   transition={{ duration: 0.25, ease: EASE_PRO }}
                   className="p-8 text-center space-y-4"
                 >
-                  <div className="w-16 h-16 mx-auto rounded-full bg-[#DCEEE1] text-[#064E2B] flex items-center justify-center">
+                  <motion.div
+                    initial={{ scale: 0.5, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={SPRING_BOUNCY}
+                    className="w-16 h-16 mx-auto rounded-full bg-[#DCEEE1] text-[#064E2B] flex items-center justify-center shadow-sm border border-[#064E2B]/20"
+                  >
                     <AnimatedCheckmark className="w-10 h-10" />
-                  </div>
+                  </motion.div>
                   <h3 className="text-xl font-bold text-stone-900">Remedy Session Scheduled</h3>
                   <p className="text-sm text-stone-600 max-w-md mx-auto">
                     Thank you, <span className="font-semibold text-stone-900">{form.name}</span>. Our senior Hakeem will contact{' '}
@@ -255,7 +260,7 @@ export function HakeemConsultSection({
                         value={form.name}
                         onChange={(e) => setForm({ ...form, name: e.target.value })}
                         placeholder="Enter full name"
-                        className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B] transition-colors"
+                        className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/30 focus:bg-[#F4FAF6]/55 transition-all duration-200"
                       />
                     </div>
                     <div>
@@ -268,7 +273,7 @@ export function HakeemConsultSection({
                         value={form.phone}
                         onChange={(e) => setForm({ ...form, phone: e.target.value })}
                         placeholder="03XX-XXXXXXX"
-                        className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B] transition-colors"
+                        className="w-full h-10 px-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/30 focus:bg-[#F4FAF6]/55 transition-all duration-200"
                       />
                     </div>
                   </div>
@@ -281,7 +286,7 @@ export function HakeemConsultSection({
                       <select
                         value={form.concern}
                         onChange={(e) => setForm({ ...form, concern: e.target.value })}
-                        className="w-full h-10 px-2.5 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:border-[#064E2B]"
+                        className="w-full h-10 px-2.5 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/30 focus:bg-[#F4FAF6]/55 transition-all duration-200"
                       >
                         <option>Piles &amp; Gut Care</option>
                         <option>Joint &amp; Pain Relief</option>
@@ -297,7 +302,7 @@ export function HakeemConsultSection({
                       <select
                         value={form.slot}
                         onChange={(e) => setForm({ ...form, slot: e.target.value })}
-                        className="w-full h-10 px-2.5 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:border-[#064E2B]"
+                        className="w-full h-10 px-2.5 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/30 focus:bg-[#F4FAF6]/55 transition-all duration-200"
                       >
                         <option>Morning (10:00 AM - 1:00 PM)</option>
                         <option>Afternoon (2:00 PM - 5:00 PM)</option>
@@ -315,7 +320,7 @@ export function HakeemConsultSection({
                       value={form.notes}
                       onChange={(e) => setForm({ ...form, notes: e.target.value })}
                       placeholder="Briefly describe your symptoms..."
-                      className="w-full p-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B] transition-colors"
+                      className="w-full p-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/30 focus:bg-[#F4FAF6]/55 transition-all duration-200"
                     />
                   </div>
 
@@ -336,7 +341,7 @@ export function HakeemConsultSection({
                         onClick={onSignIn}
                         className="font-bold text-[#064E2B] underline underline-offset-2 cursor-pointer"
                       >
-                        Sign in with Google
+                        Sign in to your account
                       </button>
                     </p>
                   )}

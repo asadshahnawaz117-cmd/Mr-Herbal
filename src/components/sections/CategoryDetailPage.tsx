@@ -530,12 +530,12 @@ export function CategoryDetailPage({
                   <TiltCard
                     id={targetId}
                     maxTilt={9}
-                    lift={-7}
+                    lift={-8}
                     glareColor="rgba(6, 78, 43, 0.12)"
-                    className={`h-full flex flex-col bg-white rounded-2xl overflow-hidden border transition-all ${
+                    className={`h-full flex flex-col bg-white rounded-2xl overflow-hidden border transition-all duration-300 ${
                       isMatched
                         ? 'ring-4 ring-[#E5C143] border-transparent shadow-xl'
-                        : 'border-stone-200 hover:border-[#064E2B]/30 hover:shadow-lg'
+                        : 'border-stone-200 hover:border-[#064E2B]/35 hover:shadow-[0_18px_36px_-10px_rgba(6,78,43,0.28)]'
                     }`}
                   >
                     {/* Image Area */}
@@ -625,8 +625,9 @@ export function CategoryDetailPage({
 
                         <motion.button
                           type="button"
+                          animate={isAdded ? { scale: [1, 0.9, 1.07, 1] } : { scale: 1 }}
                           whileHover={{ scale: 1.05 }}
-                          whileTap={{ scale: 0.94 }}
+                          whileTap={{ scale: 0.91 }}
                           transition={SPRING_BOUNCY}
                           onClick={() => handleAdd(product)}
                           className="anim-button-cycle inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors shadow-xs"
