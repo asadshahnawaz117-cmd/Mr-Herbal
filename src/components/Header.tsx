@@ -165,7 +165,7 @@ export function Header({
     }
   };
 
-  const renderDropdown = () => {
+  const renderDropdown = (isOpen: boolean = searchOpen) => {
     const popularSearches = [
       'Herbal Capsules',
       'Pure Shilajit',
@@ -198,7 +198,7 @@ export function Header({
 
     return (
       <AnimatePresence>
-        {searchOpen && (
+        {isOpen && (
           <motion.div
             initial={{ opacity: 0, y: -6, scale: 0.99 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -395,6 +395,12 @@ export function Header({
                 autoFocus
                 value={searchQuery}
                 onFocus={() => setSearchOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setSearchOpen(false);
+                    setSearchExpanded(false);
+                  }
+                }}
                 onChange={(e) => handleInputChange(e.target.value)}
                 placeholder="Search remedies, pages, herbs (e.g. a, b, Pure Shilajit)..."
                 aria-label="Search herbal products"
@@ -416,6 +422,7 @@ export function Header({
                   type="button"
                   onClick={() => {
                     if (onOpenVoiceSearch) {
+                      setSearchOpen(false);
                       onOpenVoiceSearch();
                     } else {
                       stopSpeaking();
@@ -431,8 +438,12 @@ export function Header({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSearchExpanded(false)}
+                  onClick={() => {
+                    setSearchOpen(false);
+                    setSearchExpanded(false);
+                  }}
                   title="Close search"
+                  aria-label="Close search"
                   className="p-1.5 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -441,7 +452,7 @@ export function Header({
             </motion.form>
           )}
 
-          {renderDropdown()}
+          {renderDropdown(searchOpen && searchExpanded)}
         </div>
 
         {/* Right Actions: Account + Cart + Order on WhatsApp */}
@@ -607,7 +618,7 @@ export function Header({
           </button>
         </form>
 
-        {renderDropdown()}
+        {renderDropdown(searchOpen)}
       </div>
 
       {/* Sub-navigation Green Strip */}
