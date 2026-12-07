@@ -1744,6 +1744,11 @@ export default function App() {
                 <p className="text-sm text-stone-700 leading-relaxed">{signInError}</p>
                 {signInErrorCode === 'auth/unauthorized-domain' && typeof window !== 'undefined' && (
                   <div className="p-3.5 rounded-xl bg-[#F4F8F5] border border-[#064E2B]/20 space-y-2.5">
+                    <p className="text-xs font-semibold text-[#16241B] leading-relaxed">
+                      <strong>Steps:</strong> 1) Neeche <strong>Copy Domain</strong> dabayein &rarr; 2){' '}
+                      <strong>Open Firebase Authorized Domains</strong> kholein &rarr; 3){' '}
+                      <strong>Add domain</strong> par click karke paste aur Save karein.
+                    </p>
                     <div className="flex items-center justify-between gap-2">
                       <code className="text-xs font-bold text-[#064E2B] bg-white px-2.5 py-1.5 rounded-lg border border-[#064E2B]/15 truncate">
                         {window.location.hostname}
@@ -1775,10 +1780,19 @@ export default function App() {
                       </button>
                     </div>
                     <a
+                      href="https://ais-pre-of2hbbr5i2w4awwgbzp6eh-839130189617.asia-northeast1.run.app"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-lg bg-[#054626] hover:bg-[#075E34] text-white text-xs font-bold transition-colors border border-[#E5C143]/60"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Open Working Link (Any Email Login)</span>
+                    </a>
+                    <a
                       href="https://console.firebase.google.com/project/gen-lang-client-0722203857/authentication/settings"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#064E2B] hover:bg-[#053D21] text-white text-xs font-bold transition-colors"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#054626]/30 bg-white hover:bg-stone-50 text-[#054626] text-xs font-bold transition-colors"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       <span>Open Firebase Authorized Domains</span>

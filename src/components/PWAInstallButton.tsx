@@ -56,7 +56,7 @@ export function PWAInstallButton() {
         transition={SPRING_BOUNCY}
         title="Install Karar Matab App on Mobile or Computer"
         aria-label="Install App"
-        className="inline-flex items-center gap-1.5 sm:gap-2 pl-1.5 pr-3 sm:pr-3.5 py-1 sm:py-1.5 rounded-full bg-[#092C19] hover:bg-[#064E2B] text-white border border-[#4ADE80]/55 shadow-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        className="inline-flex items-center gap-1.5 sm:gap-2 pl-1.5 pr-3 sm:pr-3.5 py-1 sm:py-1.5 rounded-full bg-[#054626] hover:bg-[#075E34] text-white border border-[#E5C143]/60 shadow-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white border border-[#4ADE80]/80 flex items-center justify-center p-0.5 shrink-0 shadow-2xs">
           <KararLeafMark className="w-full h-full" />

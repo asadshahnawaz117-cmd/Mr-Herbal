@@ -170,16 +170,17 @@ html.dark-mode .bg-\[\#FAF4DF\] {
 
 .anim-button-cycle,
 .anim-sheen-btn {
-  background-color: #65D01E !important; /* Solid Parrot Green */
-  color: #0B2514 !important;
-  border-color: #064E2B !important;
+  background-color: #054626 !important;
+  color: #FFFFFF !important;
+  border-color: rgba(229, 193, 67, 0.72) !important;
   animation: none !important;
 }
 
 .anim-button-cycle:hover,
 .anim-sheen-btn:hover {
-  background-color: #5AC017 !important;
-  filter: brightness(1.04);
+  background-color: #075E34 !important;
+  color: #FFFFFF !important;
+  filter: brightness(1.06);
 }
 
 .anim-button-cycle svg,

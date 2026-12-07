@@ -10,7 +10,7 @@ interface FloatingAIAssistantProps {
   onOpenVoiceSearch?: () => void;
 }
 
-const PARROT_BUTTON_STYLE = 'bg-[#65D01E] border-[#064E2B] text-[#0B2514]';
+const PARROT_BUTTON_STYLE = 'bg-[#054626] border-[#E5C143]/75 text-white';
 
 export function FloatingAIAssistant({ onOpenVoiceSearch }: FloatingAIAssistantProps) {
   const [isExpanded, setIsExpanded] = useState(false);
