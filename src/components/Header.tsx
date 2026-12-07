@@ -9,6 +9,7 @@ import {
   searchSiteItems,
 } from '../data/catalog';
 import { KararLeafMark } from './Icons';
+import { PWAInstallButton } from './PWAInstallButton';
 import { EASE_PRO, MagneticButton, ScrollProgressHairline, SPRING_BOUNCY } from './MotionPrimitives';
 import { speakPhrase, stopSpeaking } from '../lib/speech';
 
@@ -23,7 +24,8 @@ interface HeaderProps {
   onOpenTrack?: () => void;
   onResetHome: () => void;
   onJumpToResult: (entry: SearchResultEntry, index: number) => void;
-  onSubmitSearch: () => void;
+  onSubmitSearch: (explicitQuery?: string) => void;
+  onSelectNavFromSearch?: (item: NavCategoryItem) => void;
   onOpenBackend?: () => void;
   announcementText?: string;
   products?: ProductItem[];
@@ -49,6 +51,7 @@ export function Header({
   onResetHome,
   onJumpToResult,
   onSubmitSearch,
+  onSelectNavFromSearch,
   onOpenBackend,
   announcementText,
   products,
@@ -140,7 +143,6 @@ export function Header({
     }
 
     setSearchOpen(true);
-    onSubmitSearch();
   };
 
   const handleFormSubmit = (e: FormEvent) => {
@@ -160,7 +162,7 @@ export function Header({
       onOpenBackend
     ) {
       speakPhrase('Page name is Admin Backend Portal');
-      onOpenBackend();
+      onSubmitSearch(searchQuery);
       return;
     }
 
@@ -173,7 +175,7 @@ export function Header({
       }
     }
 
-    onSubmitSearch();
+    onSubmitSearch(searchQuery);
   };
 
   const handleSearchButtonClick = () => {
@@ -299,8 +301,10 @@ export function Header({
                         key={term}
                         type="button"
                         onClick={() => {
+                          setSearchOpen(false);
                           speakPhrase(`Searching for ${term}`);
                           onSearchChange(term);
+                          onSubmitSearch(term);
                         }}
                         className="anim-button-cycle px-3 py-1.5 rounded-full border text-xs font-bold transition-colors cursor-pointer shadow-2xs"
                       >
@@ -324,14 +328,15 @@ export function Header({
                           onSearchChange('');
                           speakPhrase(`Page name is ${page.label}`);
                           const matchedNav = NAV_ITEMS.find((n) => n.pageId === page.id || n.id === page.id);
-                          if (matchedNav) {
-                            onSelectNav(matchedNav);
+                          const targetNav: NavCategoryItem = matchedNav || {
+                            id: page.id,
+                            label: page.label,
+                            pageId: page.id as any,
+                          };
+                          if (onSelectNavFromSearch) {
+                            onSelectNavFromSearch(targetNav);
                           } else {
-                            onSelectNav({
-                              id: page.id,
-                              label: page.label,
-                              pageId: page.id as any,
-                            });
+                            onSelectNav(targetNav);
                           }
                         }}
                         className="anim-button-cycle flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-bold text-left transition-colors cursor-pointer group"
@@ -365,7 +370,7 @@ export function Header({
       </div>
 
       {/* Main White Header Row */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4 sm:gap-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-2.5 sm:gap-5">
         {/* Brand Wordmark matching Karar Matab logo */}
         <motion.button
           type="button"
@@ -425,7 +430,7 @@ export function Header({
                 onChange={(e) => handleInputChange(e.target.value)}
                 placeholder="Search remedies, pages, herbs (e.g. a, b, Pure Shilajit)..."
                 aria-label="Search herbal products"
-                className="w-full h-11 pl-12 pr-20 rounded-full border border-[#064E2B]/40 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/20 transition-all shadow-md"
+                className="w-full h-11 pl-12 pr-32 rounded-full border border-[#064E2B]/40 bg-white text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-[#064E2B] focus:ring-2 focus:ring-[#064E2B]/20 transition-all shadow-md"
               />
 
               <div className="absolute right-2 flex items-center gap-1">
@@ -439,6 +444,14 @@ export function Header({
                     <X className="w-4 h-4" />
                   </button>
                 )}
+                <button
+                  type="submit"
+                  title="Search"
+                  aria-label="Submit search"
+                  className="anim-button-cycle w-8 h-8 rounded-full border flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -476,8 +489,8 @@ export function Header({
           {renderDropdown(searchOpen && searchExpanded)}
         </div>
 
-        {/* Right Actions: Account + Cart + Order on WhatsApp */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Right Actions: Account + Cart + Track + Lamp + Install App + Order on WhatsApp */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-1.5 sm:gap-2.5 shrink-0">
           {userEmail ? (
             <div ref={accountMenuRef} className="relative">
               <motion.button
@@ -645,10 +658,12 @@ export function Header({
             </motion.button>
           )}
 
+          <PWAInstallButton />
+
           <MagneticButton
             onClick={onOpenWhatsApp}
             strength={4}
-            className="inline-flex items-center px-3 sm:px-5 py-2.5 rounded-lg border text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Order on WhatsApp
           </MagneticButton>

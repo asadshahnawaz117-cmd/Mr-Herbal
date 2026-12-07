@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { CheckCircle2, X, ArrowLeft } from 'lucide-react';
+import { CheckCircle2, X, ArrowLeft, Copy, Check, ExternalLink } from 'lucide-react';
 import { EASE_PRO, SPRING_BOUNCY } from './components/MotionPrimitives';
 import {
   CATALOG_PRODUCTS,
@@ -53,6 +53,8 @@ import { HangingLampModal } from './components/HangingLampModal';
 import { VoiceSearchModal } from './components/VoiceSearchModal';
 import { FloatingAIAssistant } from './components/FloatingAIAssistant';
 import { HologramIntroOverlay } from './components/HologramIntroOverlay';
+import { SearchCrownLogoOverlay } from './components/SearchCrownLogoOverlay';
+import { OfflineIndicator } from './components/PWAInstallButton';
 import { HeroSection } from './components/sections/HeroSection';
 import { HealthCategoriesSection } from './components/sections/HealthCategoriesSection';
 import { CategoryDetailPage } from './components/sections/CategoryDetailPage';
@@ -182,6 +184,8 @@ export default function App() {
   const [adminBoxOpen, setAdminBoxOpen] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
+  const [signInErrorCode, setSignInErrorCode] = useState<string | null>(null);
+  const [copiedAuthDomain, setCopiedAuthDomain] = useState(false);
 
   // Hanging Lamp / Lights Theme State (Lights On / Lights Off)
   const [isLightsOn, setIsLightsOn] = useState<boolean>(() => {
@@ -196,12 +200,17 @@ export default function App() {
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [isVoiceGreetingActive, setIsVoiceGreetingActive] = useState(false);
   const [showHologramIntro, setShowHologramIntro] = useState(() => !isBackendLocation());
+  const [searchLogoTransition, setSearchLogoTransition] = useState<{
+    key: number;
+    label: string;
+  } | null>(null);
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [hasPendingCloudPublish, setHasPendingCloudPublish] = useState(false);
 
   const pendingPublishTypeRef = useRef<'catalog' | 'settings' | 'reset' | null>(null);
   const cloudCustomizedRef = useRef(false);
   const signingInRef = useRef(false);
+  const pendingSearchActionRef = useRef<(() => void) | null>(null);
   const latestProductsRef = useRef<ProductItem[]>(products);
   const latestSettingsRef = useRef<StoreSettings>(storeSettings);
 
@@ -244,6 +253,21 @@ export default function App() {
     setTimeout(() => {
       setToastMsg((prev) => (prev?.text === text ? null : prev));
     }, 2800);
+  }, []);
+
+  const runAfterSearchCrownLogo = useCallback((label: string, action: () => void) => {
+    const cleanLabel = label.trim() || 'Karar Matab';
+    pendingSearchActionRef.current = action;
+    setSearchLogoTransition({ key: Date.now(), label: cleanLabel });
+  }, []);
+
+  const handleSearchLogoComplete = useCallback(() => {
+    setSearchLogoTransition(null);
+    const pending = pendingSearchActionRef.current;
+    pendingSearchActionRef.current = null;
+    if (pending) {
+      pending();
+    }
   }, []);
 
   const handleSearchChange = useCallback((query: string) => {
@@ -377,6 +401,7 @@ export default function App() {
     primeSpeechOnUserClick();
     setSigningIn(true);
     setSignInError(null);
+    setSignInErrorCode(null);
     const localCartSnapshot = [...cart];
     try {
       const result = await signInWithPopup(auth, googleAuthProvider);
@@ -408,16 +433,19 @@ export default function App() {
         showToast('Sign-in cancelled', false);
       } else if (authCode === 'auth/popup-blocked') {
         console.warn('Google sign-in popup blocked:', authCode);
+        setSignInErrorCode(authCode);
         setSignInError(
           'Browser ne Google Sign-In popup block kar diya hai. Neeche "Try Google Sign-In Again" button dabayein ya browser mein popup allow karein.'
         );
       } else if (authCode === 'auth/unauthorized-domain') {
         console.warn('Google sign-in unauthorized domain:', window.location.hostname);
+        setSignInErrorCode(authCode);
         setSignInError(
-          `Yeh domain (${window.location.hostname}) Firebase Authentication mein authorized nahi hai. Firebase Console > Authentication > Settings > Authorized domains mein is domain ko add karein.`
+          `Yeh domain (${window.location.hostname}) Firebase Authentication mein authorized nahi hai. Is website link par kisi bhi email se Google Sign-In chalane ke liye neeche diya domain copy karein aur Firebase Console > Authentication > Settings > Authorized domains mein add karein.`
         );
       } else if (authCode === 'auth/operation-not-supported-in-this-environment') {
         console.warn('Google sign-in environment limitation:', authCode);
+        setSignInErrorCode(authCode);
         setSignInError(
           'Is preview window mein Google popup support blocked hai — app ko browser ke naye tab mein khol kar Sign In karein.'
         );
@@ -542,6 +570,7 @@ export default function App() {
   const handleSignOut = useCallback(async () => {
     try {
       setSignInError(null);
+      setSignInErrorCode(null);
       await signOut(auth);
       setCart([]);
       setSavedOrders([]);
@@ -645,7 +674,7 @@ export default function App() {
 
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  const navigateToSectionPage = useCallback((pageId: SectionPageId) => {
+  const performNavigateToSectionPage = useCallback((pageId: SectionPageId) => {
     if (pageId === 'backend') {
       setAdminBoxOpen(true);
       return;
@@ -668,6 +697,15 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const navigateToSectionPage = useCallback(
+    (pageId: SectionPageId) => {
+      const label = PAGE_TITLES[pageId] || 'Karar Matab';
+      runAfterSearchCrownLogo(label, () => {
+        performNavigateToSectionPage(pageId);
+      });
+    },
+    [performNavigateToSectionPage, runAfterSearchCrownLogo]
+  );
 
   const handleSelectNav = (item: NavCategoryItem) => {
     if (item.action === 'blog') {
@@ -678,22 +716,32 @@ export default function App() {
       navigateToSectionPage('hakeem-consult');
       return;
     }
+    if (item.pageId) {
+      const targetPageId = item.pageId;
+      runAfterSearchCrownLogo(item.label, () => {
+        setActiveNavId(item.id);
+        if (item.categoryFilter) {
+          setSelectedCategory(item.categoryFilter);
+        } else if (targetPageId === 'home') {
+          setSelectedCategory('all');
+        }
+        performNavigateToSectionPage(targetPageId);
+      });
+      return;
+    }
     setActiveNavId(item.id);
     if (item.categoryFilter) {
       setSelectedCategory(item.categoryFilter);
-    } else if (item.pageId === 'home') {
-      setSelectedCategory('all');
-    }
-    if (item.pageId) {
-      navigateToSectionPage(item.pageId);
     }
   };
 
   const handleSelectCategory = (catId: Exclude<HealthCategoryId, 'all'>) => {
-    setSelectedCategory(catId);
-    setActivePage('categories');
-    setActiveNavId('herbal-remedies');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    runAfterSearchCrownLogo(catId, () => {
+      setSelectedCategory(catId);
+      setActivePage('categories');
+      setActiveNavId('herbal-remedies');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   };
 
   const bundleProducts = useMemo(
@@ -726,7 +774,7 @@ export default function App() {
           setAdminBoxOpen(true);
           return;
         }
-        navigateToSectionPage(action.pageId);
+        performNavigateToSectionPage(action.pageId);
         return;
       }
       if (action.type === 'scroll') {
@@ -743,10 +791,10 @@ export default function App() {
       }
       switch (action.modal) {
         case 'blog':
-          navigateToSectionPage('blog');
+          performNavigateToSectionPage('blog');
           break;
         case 'consult':
-          navigateToSectionPage('hakeem-consult');
+          performNavigateToSectionPage('hakeem-consult');
           break;
         case 'cart':
           setCartOpen(true);
@@ -755,10 +803,10 @@ export default function App() {
           setWhatsappOpen(true);
           break;
         case 'about':
-          navigateToSectionPage('about');
+          performNavigateToSectionPage('about');
           break;
         case 'policies':
-          navigateToSectionPage('policies');
+          performNavigateToSectionPage('policies');
           break;
         case 'faqs':
           setInfoModal({
@@ -774,7 +822,7 @@ export default function App() {
           break;
       }
     },
-    [navigateToSectionPage]
+    [performNavigateToSectionPage]
   );
 
   const jumpToSearchResult = useCallback(
@@ -871,7 +919,9 @@ export default function App() {
   const openSearchEntryModal = (entry: SearchResultEntry) => {
     if (entry.kind === 'page') {
       speakPhrase(`Page name is ${entry.title}`);
-      openPageAction(entry.pageAction);
+      runAfterSearchCrownLogo(entry.title, () => {
+        openPageAction(entry.pageAction);
+      });
     } else if (entry.kind === 'product') {
       speakPhrase(`Searching for ${entry.title}`);
       setActiveProduct(entry.product);
@@ -904,7 +954,7 @@ export default function App() {
             onUpdateProducts={handleBackendUpdateProducts}
             onUpdateStoreSettings={handleBackendUpdateStoreSettings}
             onResetFactoryProducts={handleBackendResetFactoryProducts}
-            onGoToStorefront={() => navigateToSectionPage('home')}
+            onGoToStorefront={() => performNavigateToSectionPage('home')}
             adminCloudReady={adminCloudReady}
             cloudSyncing={cloudSyncing}
             hasPendingCloudPublish={hasPendingCloudPublish}
@@ -936,6 +986,14 @@ export default function App() {
       {showHologramIntro && (
         <HologramIntroOverlay onComplete={() => setShowHologramIntro(false)} />
       )}
+      {searchLogoTransition && (
+        <SearchCrownLogoOverlay
+          key={searchLogoTransition.key}
+          searchLabel={searchLogoTransition.label}
+          durationMs={5000}
+          onComplete={handleSearchLogoComplete}
+        />
+      )}
       <div className="min-h-screen flex flex-col bg-white text-[#16241B]">
       <Header
         searchQuery={searchQuery}
@@ -943,6 +1001,9 @@ export default function App() {
         activeNavId={activeNavId}
 
         onSelectNav={handleSelectNav}
+        onSelectNavFromSearch={(navItem) => {
+          handleSelectNav(navItem);
+        }}
         cartCount={totalCartCount}
         onOpenCart={() => setCartOpen(true)}
         onOpenWhatsApp={() => setWhatsappOpen(true)}
@@ -950,14 +1011,47 @@ export default function App() {
         onResetHome={() => {
           setSelectedCategory('all');
           setSearchQuery('');
-          navigateToSectionPage('home');
+          if (activePage !== 'home') {
+            navigateToSectionPage('home');
+          } else {
+            performNavigateToSectionPage('home');
+          }
         }}
-        onJumpToResult={(entry, idx) => jumpToSearchResult(entry, idx, true)}
-        onSubmitSearch={() => {
-          if (globalSearchResults.length > 0) {
-            const safeIdx =
-              activeSearchMatchIdx < globalSearchResults.length ? activeSearchMatchIdx : 0;
-            jumpToSearchResult(globalSearchResults[safeIdx], safeIdx, true);
+        onJumpToResult={(entry, idx) => {
+          runAfterSearchCrownLogo(entry.title, () => {
+            jumpToSearchResult(entry, idx, true);
+          });
+        }}
+        onSubmitSearch={(explicitQuery) => {
+          const raw = (explicitQuery ?? searchQuery).trim();
+          if (!raw) return;
+          const lower = raw.toLowerCase();
+          if (
+            lower === 'backand' ||
+            lower === 'backend' ||
+            lower === 'back and' ||
+            lower === 'back-and' ||
+            lower === 'back-end' ||
+            lower === 'admin' ||
+            lower === 'dashboard'
+          ) {
+            runAfterSearchCrownLogo('Admin Backend Portal', () => {
+              setSearchQuery('');
+              setAdminBoxOpen(true);
+            });
+            return;
+          }
+          const matches = searchSiteItems(raw, products);
+          if (matches.length > 0) {
+            const top = matches[0];
+            runAfterSearchCrownLogo(top.title, () => {
+              setSearchQuery(raw);
+              jumpToSearchResult(top, 0, true);
+            });
+          } else {
+            runAfterSearchCrownLogo(raw, () => {
+              setSearchQuery(raw);
+            });
           }
         }}
         onOpenBackend={() => navigateToSectionPage('backend')}
@@ -1637,7 +1731,10 @@ export default function App() {
                 <h3 className="text-base font-bold">Google Sign-In</h3>
                 <button
                   type="button"
-                  onClick={() => setSignInError(null)}
+                  onClick={() => {
+                    setSignInError(null);
+                    setSignInErrorCode(null);
+                  }}
                   className="p-1 hover:bg-white/10 rounded cursor-pointer"
                 >
                   <X className="w-5 h-5" />
@@ -1645,12 +1742,56 @@ export default function App() {
               </div>
               <div className="p-5 space-y-4">
                 <p className="text-sm text-stone-700 leading-relaxed">{signInError}</p>
+                {signInErrorCode === 'auth/unauthorized-domain' && typeof window !== 'undefined' && (
+                  <div className="p-3.5 rounded-xl bg-[#F4F8F5] border border-[#064E2B]/20 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <code className="text-xs font-bold text-[#064E2B] bg-white px-2.5 py-1.5 rounded-lg border border-[#064E2B]/15 truncate">
+                        {window.location.hostname}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(window.location.hostname);
+                            setCopiedAuthDomain(true);
+                            setTimeout(() => setCopiedAuthDomain(false), 2200);
+                          } catch {
+                            // ignore clipboard failure
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-xs font-bold text-stone-800 shrink-0 cursor-pointer"
+                      >
+                        {copiedAuthDomain ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copy Domain</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <a
+                      href="https://console.firebase.google.com/project/gen-lang-client-0722203857/authentication/settings"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#064E2B] hover:bg-[#053D21] text-white text-xs font-bold transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Open Firebase Authorized Domains</span>
+                    </a>
+                  </div>
+                )}
                 <div className="flex flex-col sm:flex-row flex-wrap gap-2.5">
                   <button
                     type="button"
                     disabled={signingIn}
                     onClick={() => {
                       setSignInError(null);
+                      setSignInErrorCode(null);
                       void handleSignIn();
                     }}
                     className="anim-button-cycle flex-1 py-2.5 rounded-lg border disabled:opacity-60 text-sm font-semibold cursor-pointer"
@@ -1662,6 +1803,7 @@ export default function App() {
                       type="button"
                       onClick={() => {
                         setSignInError(null);
+                        setSignInErrorCode(null);
                         void handleSignOut();
                       }}
                       className="anim-button-cycle px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
@@ -1671,7 +1813,10 @@ export default function App() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setSignInError(null)}
+                    onClick={() => {
+                      setSignInError(null);
+                      setSignInErrorCode(null);
+                    }}
                     className="anim-button-cycle px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
                   >
                     Close
@@ -1792,25 +1937,37 @@ export default function App() {
         products={products}
         onSelectProduct={(prod) => setActiveProduct(prod)}
         onNavigatePage={(pageId) => {
-          setSearchQuery('');
-          setSelectedCategory('all');
-          setShowAllCatalog(false);
-          navigateToSectionPage(pageId);
+          const pageTitle = PAGE_TITLES[pageId] || 'Karar Matab';
+          runAfterSearchCrownLogo(pageTitle, () => {
+            setSearchQuery('');
+            setSelectedCategory('all');
+            setShowAllCatalog(false);
+            performNavigateToSectionPage(pageId);
+          });
         }}
         onSearchQuerySelect={(query) => {
           const trimmed = query.trim();
           if (!trimmed) {
-            setShowAllCatalog(true);
-            setSelectedCategory('all');
-            setSearchQuery('');
-            setActivePage('bestsellers');
-            setActiveNavId('herbal-remedies');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            runAfterSearchCrownLogo('Herbal Remedies', () => {
+              setShowAllCatalog(true);
+              setSelectedCategory('all');
+              setSearchQuery('');
+              setActivePage('bestsellers');
+              setActiveNavId('herbal-remedies');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
             return;
           }
-          setShowAllCatalog(false);
-          setSelectedCategory('all');
-          setSearchQuery(trimmed);
+          const matches = searchSiteItems(trimmed, products);
+          const label = matches.length > 0 ? matches[0].title : trimmed;
+          runAfterSearchCrownLogo(label, () => {
+            setShowAllCatalog(false);
+            setSelectedCategory('all');
+            setSearchQuery(trimmed);
+            if (matches.length > 0) {
+              jumpToSearchResult(matches[0], 0, true);
+            }
+          });
         }}
       />
 
@@ -1838,6 +1995,7 @@ export default function App() {
           />
         )}
       </AnimatePresence>
+      <OfflineIndicator />
       </div>
     </MotionConfig>
   );
