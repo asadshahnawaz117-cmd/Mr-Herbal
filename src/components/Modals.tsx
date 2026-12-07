@@ -121,18 +121,32 @@ export function CartDrawer({
       let finalOrderId = `KM-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
 
       if (onPlaceOrder) {
-        const persistedId = await onPlaceOrder({
-          customerName: customer.name.trim(),
-          customerEmail: cleanEmail || undefined,
-          phone: customer.phone.trim(),
-          city: customer.city.trim(),
-          address: customer.address.trim(),
-          itemsSummary,
-          itemsCount,
-          totalAmount: total,
-        });
-        if (persistedId) {
-          finalOrderId = persistedId;
+        try {
+          const persistedId = await onPlaceOrder({
+            customerName: customer.name.trim(),
+            customerEmail: cleanEmail || undefined,
+            phone: customer.phone.trim(),
+            city: customer.city.trim(),
+            address: customer.address.trim(),
+            itemsSummary,
+            itemsCount,
+            totalAmount: total,
+          });
+          if (persistedId) {
+            finalOrderId = persistedId;
+          }
+        } catch (orderErr) {
+          console.warn('Cloud order save fallback to local order record:', orderErr);
+          finalOrderId = saveGuestOrderRecord({
+            customerName: customer.name.trim(),
+            customerEmail: cleanEmail || undefined,
+            phone: customer.phone.trim(),
+            city: customer.city.trim(),
+            address: customer.address.trim(),
+            itemsSummary,
+            itemsCount,
+            totalAmount: total,
+          });
         }
       }
 
@@ -163,9 +177,15 @@ export function CartDrawer({
       setStep('confirmed');
       onClearCart();
 
-      void sendOrderEmailToOwner(payload, pngUrl).then((res) => {
-        setEmailStatus(res.status);
-      });
+      void sendOrderEmailToOwner(payload, pngUrl)
+        .then((res) => {
+          setEmailStatus(res.status);
+        })
+        .catch(() => {
+          setEmailStatus('fallback_ready');
+        });
+    } catch (err) {
+      console.warn('Order confirmation fallback:', err);
     } finally {
       setSubmitting(false);
     }

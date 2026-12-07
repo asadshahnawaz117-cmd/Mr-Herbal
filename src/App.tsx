@@ -201,6 +201,7 @@ export default function App() {
 
   const pendingPublishTypeRef = useRef<'catalog' | 'settings' | 'reset' | null>(null);
   const cloudCustomizedRef = useRef(false);
+  const signingInRef = useRef(false);
   const latestProductsRef = useRef<ProductItem[]>(products);
   const latestSettingsRef = useRef<StoreSettings>(storeSettings);
 
@@ -371,7 +372,8 @@ export default function App() {
   }, [authReady, currentUser]);
 
   const handleSignIn = useCallback(async () => {
-    if (signingIn) return;
+    if (signingIn || signingInRef.current) return;
+    signingInRef.current = true;
     primeSpeechOnUserClick();
     setSigningIn(true);
     setSignInError(null);
@@ -399,24 +401,41 @@ export default function App() {
         typeof error === 'object' && error !== null && 'code' in error
           ? String((error as { code?: unknown }).code || '')
           : '';
-      console.error('Google sign-in error:', error);
-      if (authCode === 'auth/popup-closed-by-user' || authCode === 'auth/cancelled-popup-request') {
+      if (
+        authCode === 'auth/popup-closed-by-user' ||
+        authCode === 'auth/cancelled-popup-request'
+      ) {
         showToast('Sign-in cancelled', false);
       } else if (authCode === 'auth/popup-blocked') {
+        console.warn('Google sign-in popup blocked:', authCode);
         setSignInError(
           'Browser ne Google Sign-In popup block kar diya hai. Neeche "Try Google Sign-In Again" button dabayein ya browser mein popup allow karein.'
         );
       } else if (authCode === 'auth/unauthorized-domain') {
+        console.warn('Google sign-in unauthorized domain:', window.location.hostname);
         setSignInError(
           `Yeh domain (${window.location.hostname}) Firebase Authentication mein authorized nahi hai. Firebase Console > Authentication > Settings > Authorized domains mein is domain ko add karein.`
         );
+      } else if (authCode === 'auth/operation-not-supported-in-this-environment') {
+        console.warn('Google sign-in environment limitation:', authCode);
+        setSignInError(
+          'Is preview window mein Google popup support blocked hai — app ko browser ke naye tab mein khol kar Sign In karein.'
+        );
+      } else if (authCode === 'auth/operation-not-allowed') {
+        console.warn('Google sign-in provider disabled:', authCode);
+        setSignInError(
+          'Firebase Authentication mein Google Sign-In provider enable nahi hai. Firebase Console > Authentication > Sign-in method mein Google ko enable karein.'
+        );
       } else if (authCode === 'auth/network-request-failed') {
+        console.warn('Google sign-in network failure:', authCode);
         setSignInError('Internet connection issue — please check your network and try again.');
       } else {
+        console.warn('Google sign-in error:', authCode || error);
         const msg = error instanceof Error ? error.message : 'Unable to sign in right now.';
         setSignInError(`Sign-in failed (${authCode || 'error'}): ${msg}`);
       }
     } finally {
+      signingInRef.current = false;
       setSigningIn(false);
     }
   }, [signingIn, cart, showToast]);
@@ -522,13 +541,14 @@ export default function App() {
 
   const handleSignOut = useCallback(async () => {
     try {
+      setSignInError(null);
       await signOut(auth);
       setCart([]);
       setSavedOrders([]);
       setSavedConsultations([]);
-      showToast('Signed out cleanly', false);
+      showToast('Sign out ho gaya — ab aap dobara Sign In kar sakte hain', false);
     } catch (error) {
-      console.error('Sign-out error:', error);
+      console.warn('Sign-out error:', error);
     }
   }, [showToast]);
 
@@ -1625,7 +1645,7 @@ export default function App() {
               </div>
               <div className="p-5 space-y-4">
                 <p className="text-sm text-stone-700 leading-relaxed">{signInError}</p>
-                <div className="flex flex-col sm:flex-row gap-2.5">
+                <div className="flex flex-col sm:flex-row flex-wrap gap-2.5">
                   <button
                     type="button"
                     disabled={signingIn}
@@ -1637,6 +1657,18 @@ export default function App() {
                   >
                     {signingIn ? 'Signing in...' : 'Try Google Sign-In Again'}
                   </button>
+                  {currentUser && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSignInError(null);
+                        void handleSignOut();
+                      }}
+                      className="anim-button-cycle px-4 py-2.5 rounded-lg border text-sm font-semibold cursor-pointer"
+                    >
+                      Sign Out
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setSignInError(null)}

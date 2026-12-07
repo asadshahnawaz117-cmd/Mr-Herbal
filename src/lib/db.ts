@@ -74,6 +74,41 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+function reportFirestoreListenerError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null,
+  requireSignedIn = false
+): void {
+  const errMsg = error instanceof Error ? error.message : String(error);
+  const errCode =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+  // Ignore expected permission-denied notifications during sign-out / account switch teardown
+  if (requireSignedIn && !auth.currentUser && errCode === 'permission-denied') {
+    return;
+  }
+  const errInfo: FirestoreErrorInfo = {
+    error: errMsg,
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.warn('Firestore Listener Warning:', JSON.stringify(errInfo));
+}
+
 export interface StoredCartItem {
   id: string;
   name: string;
@@ -174,7 +209,7 @@ export function subscribeCartItems(
       onItems(items);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
+      reportFirestoreListenerError(error, OperationType.LIST, path, true);
     }
   );
 }
@@ -379,7 +414,7 @@ export function subscribeUserOrders(
       onOrders(orders);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
+      reportFirestoreListenerError(error, OperationType.LIST, path, true);
     }
   );
 }
@@ -475,7 +510,7 @@ export function subscribeUserConsultations(
       onConsultations(list);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
+      reportFirestoreListenerError(error, OperationType.LIST, path, true);
     }
   );
 }
@@ -658,7 +693,7 @@ export function subscribePublicStoreConfig(
       });
     },
     (error) => {
-      handleFirestoreError(error, OperationType.GET, path);
+      reportFirestoreListenerError(error, OperationType.GET, path, false);
     }
   );
 }
@@ -715,7 +750,7 @@ export function subscribePublicCatalogProducts(
       onProducts(items);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, path);
+      reportFirestoreListenerError(error, OperationType.LIST, path, false);
     }
   );
 }

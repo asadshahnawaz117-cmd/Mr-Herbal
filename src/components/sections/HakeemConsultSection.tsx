@@ -54,6 +54,9 @@ export function HakeemConsultSection({
         });
       }
       setSubmitted(true);
+    } catch (err) {
+      console.warn('Consultation cloud save fallback:', err);
+      setSubmitted(true);
     } finally {
       setSubmitting(false);
     }

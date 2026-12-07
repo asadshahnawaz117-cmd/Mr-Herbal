@@ -270,63 +270,69 @@ async function playServerOrFallbackSpeech(
     onComplete?.();
   };
 
-  const audioBase64 = await fetchTtsBase64(ttsText);
-  if (runId !== activeSpeechRunId) return;
+  try {
+    const audioBase64 = await fetchTtsBase64(ttsText);
+    if (runId !== activeSpeechRunId) return;
 
-  if (audioBase64) {
-    // Try shared AudioContext first (stays unlocked across async popups like Google Sign-In)
-    const ctx = getSharedAudioContext();
-    if (ctx) {
-      try {
-        if (ctx.state === 'suspended') {
-          await ctx.resume().catch(() => {});
-        }
-        if (runId !== activeSpeechRunId) return;
-        if (ctx.state === 'running') {
-          const decoded = await ctx.decodeAudioData(base64ToArrayBuffer(audioBase64));
+    if (audioBase64) {
+      // Try shared AudioContext first (stays unlocked across async popups like Google Sign-In)
+      const ctx = getSharedAudioContext();
+      if (ctx) {
+        try {
+          if (ctx.state === 'suspended') {
+            await ctx.resume().catch(() => {});
+          }
           if (runId !== activeSpeechRunId) return;
-          const src = ctx.createBufferSource();
-          src.buffer = decoded;
-          src.connect(ctx.destination);
-          activeBufferSource = src;
-          src.onended = () => {
-            if (activeBufferSource === src) activeBufferSource = null;
-            finish();
-          };
-          const safetyMs = Math.max(1200, Math.round(decoded.duration * 1000) + 250);
-          activeFallbackTimer = setTimeout(finish, safetyMs);
-          src.start(0);
-          return;
+          if (ctx.state === 'running') {
+            const decoded = await ctx.decodeAudioData(base64ToArrayBuffer(audioBase64));
+            if (runId !== activeSpeechRunId) return;
+            const src = ctx.createBufferSource();
+            src.buffer = decoded;
+            src.connect(ctx.destination);
+            activeBufferSource = src;
+            src.onended = () => {
+              if (activeBufferSource === src) activeBufferSource = null;
+              finish();
+            };
+            const safetyMs = Math.max(1200, Math.round(decoded.duration * 1000) + 250);
+            activeFallbackTimer = setTimeout(finish, safetyMs);
+            src.start(0);
+            return;
+          }
+        } catch {
+          // Fall through to HTMLAudioElement
         }
+      }
+
+      // Fallback to HTMLAudioElement
+      try {
+        const audio = new Audio(`data:audio/wav;base64,${audioBase64}`);
+        activeHtmlAudio = audio;
+        audio.onended = () => {
+          if (activeHtmlAudio === audio) activeHtmlAudio = null;
+          finish();
+        };
+        audio.onerror = () => {
+          if (activeHtmlAudio === audio) activeHtmlAudio = null;
+          if (runId === activeSpeechRunId) {
+            speakPhrase(fallbackRomanText, onComplete, 'en-IN');
+          }
+        };
+        activeFallbackTimer = setTimeout(finish, 4500);
+        await audio.play();
+        return;
       } catch {
-        // Fall through to HTMLAudioElement
+        if (runId !== activeSpeechRunId) return;
       }
     }
 
-    // Fallback to HTMLAudioElement
-    try {
-      const audio = new Audio(`data:audio/wav;base64,${audioBase64}`);
-      activeHtmlAudio = audio;
-      audio.onended = () => {
-        if (activeHtmlAudio === audio) activeHtmlAudio = null;
-        finish();
-      };
-      audio.onerror = () => {
-        if (activeHtmlAudio === audio) activeHtmlAudio = null;
-        if (runId === activeSpeechRunId) {
-          speakPhrase(fallbackRomanText, onComplete, 'en-IN');
-        }
-      };
-      activeFallbackTimer = setTimeout(finish, 4500);
-      await audio.play();
-      return;
-    } catch {
-      if (runId !== activeSpeechRunId) return;
+    if (runId === activeSpeechRunId) {
+      speakPhrase(fallbackRomanText, onComplete, 'en-IN');
     }
-  }
-
-  if (runId === activeSpeechRunId) {
-    speakPhrase(fallbackRomanText, onComplete, 'en-IN');
+  } catch {
+    if (runId === activeSpeechRunId) {
+      speakPhrase(fallbackRomanText, onComplete, 'en-IN');
+    }
   }
 }
 
