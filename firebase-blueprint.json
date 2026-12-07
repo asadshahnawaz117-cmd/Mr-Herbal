@@ -69,7 +69,7 @@
         "image": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 400
+          "maxLength": 450000
         },
         "meta": {
           "type": "string",
@@ -260,6 +260,157 @@
         }
       },
       "required": ["messageId", "email", "message", "status", "createdAt"]
+    },
+    "CatalogProduct": {
+      "title": "CatalogProduct",
+      "description": "Published Karar Matab herbal product with uploaded gallery photo, pricing, and details shared across all storefront visitors.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "price": {
+          "type": "number"
+        },
+        "originalPrice": {
+          "type": "number"
+        },
+        "discountBadge": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "rating": {
+          "type": "number"
+        },
+        "reviewsCount": {
+          "type": "number"
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 450000
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Piles & Gut Care",
+            "Joint & Pain Relief",
+            "Men's Vitality",
+            "Immunity & Stamina",
+            "Pure Raw Herbs",
+            "Herbal Oils"
+          ]
+        },
+        "section": {
+          "type": "string",
+          "enum": ["bestseller", "bundle", "superdeal", "bulk", "refill"]
+        },
+        "badgeLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "ingredients": {
+          "type": "array",
+          "description": "Bounded list of herbal ingredients (max 20)"
+        },
+        "dosage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "weight": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "price",
+        "rating",
+        "reviewsCount",
+        "image",
+        "category",
+        "section",
+        "description",
+        "ingredients",
+        "dosage",
+        "weight",
+        "sortOrder",
+        "updatedAt"
+      ]
+    },
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Public storefront announcement bar, WhatsApp order desk number, tagline, and catalog sync state.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "announcementText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40
+        },
+        "brandTagline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "freeDeliveryThreshold": {
+          "type": "number"
+        },
+        "catalogCustomized": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "configId",
+        "announcementText",
+        "whatsappNumber",
+        "brandTagline",
+        "freeDeliveryThreshold",
+        "catalogCustomized",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -292,6 +443,18 @@
         "$ref": "#/entities/ContactMessage"
       },
       "description": "Customer messages submitted through the Contact page."
+    },
+    "/catalogProducts/{productId}": {
+      "schema": {
+        "$ref": "#/entities/CatalogProduct"
+      },
+      "description": "Publicly readable catalog products managed by Admin Backend, including gallery images and pricing."
+    },
+    "/storeConfig/{configId}": {
+      "schema": {
+        "$ref": "#/entities/StoreConfig"
+      },
+      "description": "Publicly readable storefront settings managed by Admin Backend."
     }
   }
 }

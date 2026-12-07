@@ -76,6 +76,12 @@ interface BackendSectionProps {
   onGoToStorefront: () => void;
   isModal?: boolean;
   onClose?: () => void;
+  adminCloudReady?: boolean;
+  cloudSyncing?: boolean;
+  hasPendingCloudPublish?: boolean;
+  currentGoogleEmail?: string | null;
+  onConnectAdminGoogle?: () => void;
+  onPublishCloudNow?: () => void;
 }
 
 function deriveReadableNameFromFilename(fileName: string): string {
@@ -104,9 +110,9 @@ async function compressGalleryImageToDataUrl(file: File): Promise<string> {
     const img = new Image();
     img.onload = () => {
       try {
-        const maxDim = 640;
-        let width = img.naturalWidth || 640;
-        let height = img.naturalHeight || 640;
+        const maxDim = 580;
+        let width = img.naturalWidth || 580;
+        let height = img.naturalHeight || 580;
         if (width > maxDim || height > maxDim) {
           if (width >= height) {
             height = Math.max(1, Math.round((height * maxDim) / width));
@@ -125,7 +131,19 @@ async function compressGalleryImageToDataUrl(file: File): Promise<string> {
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        let dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        if (dataUrl.length > 360000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+        }
+        if (dataUrl.length > 360000) {
+          canvas.width = Math.max(1, Math.round(width * 0.75));
+          canvas.height = Math.max(1, Math.round(height * 0.75));
+          const resizedCtx = canvas.getContext('2d');
+          if (resizedCtx) {
+            resizedCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+          }
+        }
         resolve(dataUrl);
       } catch (err) {
         reject(err);
@@ -185,6 +203,12 @@ export function BackendSection({
   onGoToStorefront,
   isModal = false,
   onClose,
+  adminCloudReady = false,
+  cloudSyncing = false,
+  hasPendingCloudPublish = false,
+  currentGoogleEmail = null,
+  onConnectAdminGoogle,
+  onPublishCloudNow,
 }: BackendSectionProps) {
   // Authentication gate state (always starts locked on every visit)
   const [adminToken, setAdminToken] = useState<string | null>(null);
@@ -249,6 +273,9 @@ export function BackendSection({
 
   // Store settings local draft
   const [settingsDraft, setSettingsDraft] = useState<StoreSettings>(storeSettings);
+  useEffect(() => {
+    setSettingsDraft(storeSettings);
+  }, [storeSettings]);
 
   // Loaded data for orders, messages, consults from localStorage cache
   const [ordersList, setOrdersList] = useState<AdminOrderEntry[]>(() => {
@@ -406,8 +433,13 @@ export function BackendSection({
 
   const handleSaveAllProducts = () => {
     onUpdateProducts(localProducts);
-    setSaveSuccessMsg('Products aur prices mein tabdali kamyabi se save ho gayi!');
-    setTimeout(() => setSaveSuccessMsg(null), 3000);
+    if (!adminCloudReady && onConnectAdminGoogle) {
+      onConnectAdminGoogle();
+      setSaveSuccessMsg('Products save ho gayin — ab Google account verify karein taa ke sab ke link par show hon!');
+    } else {
+      setSaveSuccessMsg('Products, photos aur prices live cloud par save ho gayin!');
+    }
+    setTimeout(() => setSaveSuccessMsg(null), 3500);
   };
 
   const handleDeleteProduct = (id: string, name: string) => {
@@ -560,8 +592,13 @@ export function BackendSection({
   const handleSaveSettings = (e: FormEvent) => {
     e.preventDefault();
     onUpdateStoreSettings(settingsDraft);
-    setSaveSuccessMsg('Storefront settings kamyabi se update ho gayin!');
-    setTimeout(() => setSaveSuccessMsg(null), 3000);
+    if (!adminCloudReady && onConnectAdminGoogle) {
+      onConnectAdminGoogle();
+      setSaveSuccessMsg('Settings save ho gayin — Google admin verify karne par har link par update ho jayin gi!');
+    } else {
+      setSaveSuccessMsg('Storefront settings live cloud par update ho gayin!');
+    }
+    setTimeout(() => setSaveSuccessMsg(null), 3500);
   };
 
   const handleUpdateOrderStatus = (
@@ -837,7 +874,34 @@ export function BackendSection({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {adminCloudReady ? (
+            <button
+              type="button"
+              onClick={() => onPublishCloudNow?.()}
+              disabled={cloudSyncing}
+              className="px-3 py-2 rounded-lg bg-[#DCEEE1] hover:bg-[#cde7d4] text-[#064E2B] border border-[#064E2B]/25 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {cloudSyncing ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              )}
+              <span>{cloudSyncing ? 'Cloud Syncing...' : 'Live Cloud Sync ON'}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onConnectAdminGoogle?.()}
+              className="px-3.5 py-2 rounded-lg bg-[#E5C143] hover:bg-[#D4AF31] text-[#112A1B] text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              <span>
+                {hasPendingCloudPublish ? 'Publish Images Live (Google Connect)' : 'Connect Google Admin (Sab Links Sync)'}
+              </span>
+            </button>
+          )}
+
           {isModal && onClose && (
             <button
               type="button"
@@ -867,6 +931,27 @@ export function BackendSection({
           </button>
         </div>
       </div>
+
+      {!adminCloudReady && (
+        <div className="bg-amber-50 border border-amber-300 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs text-amber-950">
+            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold">Sab ke link &amp; har email par images dikhane ke liye:</span>{' '}
+              {currentGoogleEmail
+                ? `Abhi aap "${currentGoogleEmail}" se connected hain. Live website update karne ke liye Admin Gmail (asadshahnawaz117@gmail.com) connect karein.`
+                : 'Backend se lagayi gayi images aur tabdali sab visitors ko dikhane ke liye apna Admin Google account (asadshahnawaz117@gmail.com) connect karein.'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onConnectAdminGoogle?.()}
+            className="px-3.5 py-2 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+          >
+            {hasPendingCloudPublish ? 'Connect & Publish Images Now' : 'Google Admin Connect Karein'}
+          </button>
+        </div>
+      )}
 
 
         {/* Global Feedback Banner */}

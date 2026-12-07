@@ -415,10 +415,10 @@ export function Header({
                 <button
                   type="button"
                   onClick={() => {
-                    stopSpeaking();
                     if (onOpenVoiceSearch) {
                       onOpenVoiceSearch();
                     } else {
+                      stopSpeaking();
                       onSearchChange('Pure Shilajit');
                       setSearchOpen(true);
                     }
@@ -590,7 +590,6 @@ export function Header({
             <button
               type="button"
               onClick={() => {
-                stopSpeaking();
                 onOpenVoiceSearch();
               }}
               aria-label="Voice search"

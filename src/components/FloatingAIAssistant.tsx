@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Mic } from 'lucide-react';
 import { EASE_PRO, SPRING_BOUNCY } from './MotionPrimitives';
@@ -10,24 +10,10 @@ interface FloatingAIAssistantProps {
   onOpenVoiceSearch?: () => void;
 }
 
-// Strict 3-color cycling sequence every 2 seconds: Green (#064E2B), Yellow (#F5CE3A), Parrot (#65D01E)
-const CYCLE_COLORS = [
-  'bg-[#064E2B] border-[#E5C143] text-white', // Green
-  'bg-[#F5CE3A] border-[#064E2B] text-[#112A1B]', // Yellow
-  'bg-[#65D01E] border-[#064E2B] text-[#0B2514]', // Parrot
-];
+const PARROT_BUTTON_STYLE = 'bg-[#65D01E] border-[#064E2B] text-[#0B2514]';
 
 export function FloatingAIAssistant({ onOpenVoiceSearch }: FloatingAIAssistantProps) {
-  const [colorIndex, setColorIndex] = useState(0);
   const [isExpanded, setIsExpanded] = useState(false);
-
-  // Cycle colors every 2 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setColorIndex((prev) => (prev + 1) % CYCLE_COLORS.length);
-    }, 2000);
-    return () => clearInterval(interval);
-  }, []);
 
   const handleAssistantClick = () => {
     if (!isExpanded) {
@@ -103,10 +89,10 @@ export function FloatingAIAssistant({ onOpenVoiceSearch }: FloatingAIAssistantPr
         transition={SPRING_BOUNCY}
         onClick={handleAssistantClick}
         aria-label="Karar Matab AI Assistant"
-        className={`group relative flex items-center justify-center transition-all duration-700 shadow-xl cursor-pointer ${
+        className={`group relative flex items-center justify-center transition-all duration-300 shadow-xl cursor-pointer ${
           isExpanded
-            ? 'px-5 py-3 rounded-full border-2 ' + CYCLE_COLORS[colorIndex]
-            : 'w-14 h-14 rounded-full border-2 ' + CYCLE_COLORS[colorIndex]
+            ? 'px-5 py-3 rounded-full border-2 ' + PARROT_BUTTON_STYLE
+            : 'w-14 h-14 rounded-full border-2 ' + PARROT_BUTTON_STYLE
         }`}
       >
         <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#E5C143] border-2 border-white animate-ping" />

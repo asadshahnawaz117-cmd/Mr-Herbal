@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import { CheckCircle2, X, ArrowLeft } from 'lucide-react';
@@ -24,10 +24,16 @@ import {
   createConsultationRecord,
   createContactMessageRecord,
   createOrderRecord,
+  isVerifiedAdminUser,
   OrderRecord,
+  publishCatalogToFirestore,
+  publishStoreSettingsToFirestore,
   removeStoredCartItem,
+  resetCatalogInFirestore,
   saveGuestOrderRecord,
   subscribeCartItems,
+  subscribePublicCatalogProducts,
+  subscribePublicStoreConfig,
   subscribeUserConsultations,
   subscribeUserOrders,
   syncUserProfile,
@@ -46,6 +52,7 @@ import {
 import { HangingLampModal } from './components/HangingLampModal';
 import { VoiceSearchModal } from './components/VoiceSearchModal';
 import { FloatingAIAssistant } from './components/FloatingAIAssistant';
+import { HologramIntroOverlay } from './components/HologramIntroOverlay';
 import { HeroSection } from './components/sections/HeroSection';
 import { HealthCategoriesSection } from './components/sections/HealthCategoriesSection';
 import { CategoryDetailPage } from './components/sections/CategoryDetailPage';
@@ -62,7 +69,12 @@ import { PoliciesSection } from './components/sections/PoliciesSection';
 import { TrackOrderSection } from './components/sections/TrackOrderSection';
 import { BackendSection } from './components/sections/BackendSection';
 import { FooterSection } from './components/sections/FooterSection';
-import { speakPhrase } from './lib/speech';
+import {
+  speakPhrase,
+  speakHelpPrompt,
+  speakSignInGreeting,
+  stopSpeaking,
+} from './lib/speech';
 
 const PAGE_TITLES: Record<SectionPageId, string> = {
   home: 'Home Storefront',
@@ -179,6 +191,33 @@ export default function App() {
   });
   const [isLampModalOpen, setIsLampModalOpen] = useState(false);
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
+  const [isVoiceGreetingActive, setIsVoiceGreetingActive] = useState(false);
+  const [showHologramIntro, setShowHologramIntro] = useState(() => !isBackendLocation());
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [hasPendingCloudPublish, setHasPendingCloudPublish] = useState(false);
+
+  const pendingPublishTypeRef = useRef<'catalog' | 'settings' | 'reset' | null>(null);
+  const cloudCustomizedRef = useRef(false);
+  const latestProductsRef = useRef<ProductItem[]>(products);
+  const latestSettingsRef = useRef<StoreSettings>(storeSettings);
+
+  useEffect(() => {
+    latestProductsRef.current = products;
+  }, [products]);
+
+  useEffect(() => {
+    latestSettingsRef.current = storeSettings;
+  }, [storeSettings]);
+
+  const adminCloudReady = authReady && isVerifiedAdminUser(currentUser);
+
+  const openVoiceAssistant = () => {
+    setIsVoiceGreetingActive(true);
+    setIsVoiceModalOpen(true);
+    speakHelpPrompt(() => {
+      setIsVoiceGreetingActive(false);
+    });
+  };
 
   useEffect(() => {
     try {
@@ -245,6 +284,59 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
+  // Subscribe ALL visitors (any email or signed out) to live Admin-published catalog & storefront settings
+  useEffect(() => {
+    const unsubConfig = subscribePublicStoreConfig((config) => {
+      if (!config) return;
+      cloudCustomizedRef.current = config.catalogCustomized;
+      if (pendingPublishTypeRef.current) return;
+
+      setStoreSettings(config.settings);
+      latestSettingsRef.current = config.settings;
+      try {
+        localStorage.setItem('mrherbal_store_settings', JSON.stringify(config.settings));
+      } catch {
+        // ignore storage errors
+      }
+
+      if (!config.catalogCustomized) {
+        setProducts(CATALOG_PRODUCTS);
+        latestProductsRef.current = CATALOG_PRODUCTS;
+        try {
+          localStorage.removeItem('mrherbal_custom_catalog');
+        } catch {
+          // ignore
+        }
+      }
+    });
+
+    const unsubCatalog = subscribePublicCatalogProducts((remoteProducts) => {
+      if (pendingPublishTypeRef.current) return;
+      if (remoteProducts.length > 0) {
+        setProducts(remoteProducts);
+        latestProductsRef.current = remoteProducts;
+        try {
+          localStorage.setItem('mrherbal_custom_catalog', JSON.stringify(remoteProducts));
+        } catch {
+          // ignore
+        }
+      } else if (cloudCustomizedRef.current) {
+        setProducts([]);
+        latestProductsRef.current = [];
+        try {
+          localStorage.setItem('mrherbal_custom_catalog', JSON.stringify([]));
+        } catch {
+          // ignore
+        }
+      }
+    });
+
+    return () => {
+      unsubConfig();
+      unsubCatalog();
+    };
+  }, []);
+
   useEffect(() => {
     if (!authReady || !currentUser || !currentUser.emailVerified) {
       setSavedOrders([]);
@@ -286,8 +378,13 @@ export default function App() {
             localCartSnapshot.map((item) => upsertCartItem(result.user.uid, item))
           );
         }
+        const signedInName =
+          result.user.displayName?.trim() ||
+          result.user.email?.split('@')[0] ||
+          'Guest';
+        speakSignInGreeting(signedInName);
         showToast(
-          `Signed in as ${result.user.displayName || result.user.email || 'Patient'}`,
+          `Aap ki yeh website ${signedInName} ke naam se sign in hui hai`,
           false
         );
       }
@@ -317,6 +414,105 @@ export default function App() {
       setSigningIn(false);
     }
   }, [signingIn, cart, showToast]);
+
+  const flushPendingCloudPublish = useCallback(
+    async (explicitMode?: 'catalog' | 'settings' | 'reset') => {
+      const mode = explicitMode || pendingPublishTypeRef.current || 'catalog';
+      setCloudSyncing(true);
+      try {
+        if (mode === 'reset') {
+          await resetCatalogInFirestore(latestSettingsRef.current);
+          cloudCustomizedRef.current = false;
+        } else if (mode === 'settings') {
+          await publishStoreSettingsToFirestore(
+            latestSettingsRef.current,
+            cloudCustomizedRef.current
+          );
+        } else {
+          await publishCatalogToFirestore(
+            latestProductsRef.current,
+            latestSettingsRef.current
+          );
+          cloudCustomizedRef.current = true;
+        }
+        pendingPublishTypeRef.current = null;
+        setHasPendingCloudPublish(false);
+        showToast('Tamam images aur tabdali live cloud par save ho gayin — sab ke link par show hon gi!', false);
+      } catch (err) {
+        console.error('Cloud publish failed:', err);
+        pendingPublishTypeRef.current = mode;
+        setHasPendingCloudPublish(true);
+        showToast('Cloud save fail hua — Admin Google account check karke dobara try karein.', false);
+      } finally {
+        setCloudSyncing(false);
+      }
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    if (adminCloudReady && pendingPublishTypeRef.current) {
+      void flushPendingCloudPublish();
+    }
+  }, [adminCloudReady, flushPendingCloudPublish]);
+
+  const handleBackendUpdateProducts = useCallback(
+    (updated: ProductItem[]) => {
+      setProducts(updated);
+      latestProductsRef.current = updated;
+      try {
+        localStorage.setItem('mrherbal_custom_catalog', JSON.stringify(updated));
+      } catch (err) {
+        console.error('Storage error:', err);
+      }
+      if (adminCloudReady) {
+        void flushPendingCloudPublish('catalog');
+      } else {
+        pendingPublishTypeRef.current = 'catalog';
+        setHasPendingCloudPublish(true);
+        showToast('Save ho gaya — sab ke link par dikhane ke liye Admin Google connect karein.', false);
+      }
+    },
+    [adminCloudReady, flushPendingCloudPublish, showToast]
+  );
+
+  const handleBackendUpdateStoreSettings = useCallback(
+    (updated: StoreSettings) => {
+      setStoreSettings(updated);
+      latestSettingsRef.current = updated;
+      try {
+        localStorage.setItem('mrherbal_store_settings', JSON.stringify(updated));
+      } catch (err) {
+        console.error('Storage error:', err);
+      }
+      if (adminCloudReady) {
+        void flushPendingCloudPublish('settings');
+      } else {
+        pendingPublishTypeRef.current =
+          pendingPublishTypeRef.current === 'catalog' ? 'catalog' : 'settings';
+        setHasPendingCloudPublish(true);
+        showToast('Settings save ho gayin — sab ke link par dikhane ke liye Admin Google connect karein.', false);
+      }
+    },
+    [adminCloudReady, flushPendingCloudPublish, showToast]
+  );
+
+  const handleBackendResetFactoryProducts = useCallback(() => {
+    setProducts(CATALOG_PRODUCTS);
+    latestProductsRef.current = CATALOG_PRODUCTS;
+    try {
+      localStorage.removeItem('mrherbal_custom_catalog');
+    } catch (err) {
+      console.error('Storage error:', err);
+    }
+    if (adminCloudReady) {
+      void flushPendingCloudPublish('reset');
+    } else {
+      pendingPublishTypeRef.current = 'reset';
+      setHasPendingCloudPublish(true);
+      showToast('Factory catalog reset ho gaya — Admin Google connect karke cloud update karein.', false);
+    }
+  }, [adminCloudReady, flushPendingCloudPublish, showToast]);
 
   const handleSignOut = useCallback(async () => {
     try {
@@ -679,34 +875,16 @@ export default function App() {
           <BackendSection
             products={products}
             storeSettings={storeSettings}
-            onUpdateProducts={(updated) => {
-              setProducts(updated);
-              try {
-                localStorage.setItem('mrherbal_custom_catalog', JSON.stringify(updated));
-              } catch (err) {
-                console.error('Storage error:', err);
-              }
-              showToast('Products aur prices mein tabdali update ho gayi!', false);
-            }}
-            onUpdateStoreSettings={(updated) => {
-              setStoreSettings(updated);
-              try {
-                localStorage.setItem('mrherbal_store_settings', JSON.stringify(updated));
-              } catch (err) {
-                console.error('Storage error:', err);
-              }
-              showToast('Storefront settings update ho gayin!', false);
-            }}
-            onResetFactoryProducts={() => {
-              setProducts(CATALOG_PRODUCTS);
-              try {
-                localStorage.removeItem('mrherbal_custom_catalog');
-              } catch (err) {
-                console.error('Storage error:', err);
-              }
-              showToast('Catalog factory defaults par reset ho gaya.', false);
-            }}
+            onUpdateProducts={handleBackendUpdateProducts}
+            onUpdateStoreSettings={handleBackendUpdateStoreSettings}
+            onResetFactoryProducts={handleBackendResetFactoryProducts}
             onGoToStorefront={() => navigateToSectionPage('home')}
+            adminCloudReady={adminCloudReady}
+            cloudSyncing={cloudSyncing}
+            hasPendingCloudPublish={hasPendingCloudPublish}
+            currentGoogleEmail={currentUser?.email ?? null}
+            onConnectAdminGoogle={handleSignIn}
+            onPublishCloudNow={() => void flushPendingCloudPublish('catalog')}
           />
           <AnimatePresence>
             {toastMsg && (
@@ -729,6 +907,9 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      {showHologramIntro && (
+        <HologramIntroOverlay onComplete={() => setShowHologramIntro(false)} />
+      )}
       <div className="min-h-screen flex flex-col bg-white text-[#16241B]">
       <Header
         searchQuery={searchQuery}
@@ -763,7 +944,7 @@ export default function App() {
         onSignOut={handleSignOut}
         isLightsOn={isLightsOn}
         onOpenLampModal={() => setIsLampModalOpen(true)}
-        onOpenVoiceSearch={() => setIsVoiceModalOpen(true)}
+        onOpenVoiceSearch={openVoiceAssistant}
       />
 
 
@@ -1560,7 +1741,16 @@ export default function App() {
 
       <VoiceSearchModal
         isOpen={isVoiceModalOpen}
-        onClose={() => setIsVoiceModalOpen(false)}
+        isGreetingSpeaking={isVoiceGreetingActive}
+        onInterruptGreeting={() => {
+          stopSpeaking();
+          setIsVoiceGreetingActive(false);
+        }}
+        onClose={() => {
+          stopSpeaking();
+          setIsVoiceGreetingActive(false);
+          setIsVoiceModalOpen(false);
+        }}
         products={products}
         onSelectProduct={(prod) => setActiveProduct(prod)}
         onNavigatePage={(pageId) => {
@@ -1587,7 +1777,7 @@ export default function App() {
       />
 
       <FloatingAIAssistant
-        onOpenVoiceSearch={() => setIsVoiceModalOpen(true)}
+        onOpenVoiceSearch={openVoiceAssistant}
       />
 
       <AnimatePresence>
@@ -1597,34 +1787,16 @@ export default function App() {
             onClose={() => setAdminBoxOpen(false)}
             products={products}
             storeSettings={storeSettings}
-            onUpdateProducts={(updated) => {
-              setProducts(updated);
-              try {
-                localStorage.setItem('mrherbal_custom_catalog', JSON.stringify(updated));
-              } catch (err) {
-                console.error('Storage error:', err);
-              }
-              showToast('Products aur prices mein tabdali update ho gayi!');
-            }}
-            onUpdateStoreSettings={(updated) => {
-              setStoreSettings(updated);
-              try {
-                localStorage.setItem('mrherbal_store_settings', JSON.stringify(updated));
-              } catch (err) {
-                console.error('Storage error:', err);
-              }
-              showToast('Storefront settings update ho gayin!');
-            }}
-            onResetFactoryProducts={() => {
-              setProducts(CATALOG_PRODUCTS);
-              try {
-                localStorage.removeItem('mrherbal_custom_catalog');
-              } catch (err) {
-                console.error('Storage error:', err);
-              }
-              showToast('Catalog factory defaults par reset ho gaya.');
-            }}
+            onUpdateProducts={handleBackendUpdateProducts}
+            onUpdateStoreSettings={handleBackendUpdateStoreSettings}
+            onResetFactoryProducts={handleBackendResetFactoryProducts}
             onGoToStorefront={() => setAdminBoxOpen(false)}
+            adminCloudReady={adminCloudReady}
+            cloudSyncing={cloudSyncing}
+            hasPendingCloudPublish={hasPendingCloudPublish}
+            currentGoogleEmail={currentUser?.email ?? null}
+            onConnectAdminGoogle={handleSignIn}
+            onPublishCloudNow={() => void flushPendingCloudPublish('catalog')}
           />
         )}
       </AnimatePresence>

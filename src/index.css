@@ -168,37 +168,18 @@ html.dark-mode .bg-\[\#FAF4DF\] {
   animation: spin-slow 18s linear infinite;
 }
 
-@keyframes btn-color-cycle {
-  0%, 28% {
-    background-color: #064E2B; /* Forest Green */
-    color: #FFFFFF;
-    border-color: #E5C143;
-  }
-  33.33%, 61.33% {
-    background-color: #F5CE3A; /* Yellow */
-    color: #112A1B;
-    border-color: #064E2B;
-  }
-  66.66%, 94.66% {
-    background-color: #65D01E; /* Parrot */
-    color: #0B2514;
-    border-color: #064E2B;
-  }
-  100% {
-    background-color: #064E2B; /* Forest Green */
-    color: #FFFFFF;
-    border-color: #E5C143;
-  }
-}
-
 .anim-button-cycle,
 .anim-sheen-btn {
-  animation: btn-color-cycle 6s ease-in-out infinite !important;
+  background-color: #65D01E !important; /* Solid Parrot Green */
+  color: #0B2514 !important;
+  border-color: #064E2B !important;
+  animation: none !important;
 }
 
 .anim-button-cycle:hover,
 .anim-sheen-btn:hover {
-  filter: brightness(1.06);
+  background-color: #5AC017 !important;
+  filter: brightness(1.04);
 }
 
 .anim-button-cycle svg,

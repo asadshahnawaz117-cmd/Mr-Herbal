@@ -60,7 +60,7 @@ service cloud.firestore {
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
         && data.price is number && data.price >= 0 && data.price <= 500000
         && data.quantity is number && data.quantity >= 1 && data.quantity <= 99
-        && data.image is string && data.image.size() >= 1 && data.image.size() <= 400
+        && data.image is string && data.image.size() >= 1 && data.image.size() <= 450000
         && (!data.keys().hasAny(['meta']) || (data.meta is string && data.meta.size() <= 300))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -118,6 +118,95 @@ service cloud.firestore {
         && data.message is string && data.message.size() >= 1 && data.message.size() <= 2000
         && data.status is string && data.status in ['new', 'resolved']
         && data.createdAt is timestamp;
+    }
+
+    function isValidCatalogProduct(data, productId) {
+      return data.keys().hasAll([
+          'id', 'name', 'price', 'rating', 'reviewsCount', 'image',
+          'category', 'section', 'description', 'ingredients', 'dosage',
+          'weight', 'sortOrder', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'subtitle', 'price', 'originalPrice', 'discountBadge',
+          'rating', 'reviewsCount', 'image', 'category', 'section', 'badgeLabel',
+          'description', 'ingredients', 'dosage', 'weight', 'sortOrder', 'updatedAt'
+        ])
+        && data.id is string && data.id == productId && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && (!data.keys().hasAny(['subtitle']) || (data.subtitle is string && data.subtitle.size() <= 200))
+        && data.price is number && data.price >= 0 && data.price <= 500000
+        && (!data.keys().hasAny(['originalPrice']) || (data.originalPrice is number && data.originalPrice >= 0 && data.originalPrice <= 500000))
+        && (!data.keys().hasAny(['discountBadge']) || (data.discountBadge is string && data.discountBadge.size() <= 60))
+        && data.rating is number && data.rating >= 0 && data.rating <= 5
+        && data.reviewsCount is number && data.reviewsCount >= 0 && data.reviewsCount <= 1000000
+        && data.image is string && data.image.size() >= 1 && data.image.size() <= 450000
+        && data.category is string && data.category in [
+          'Piles & Gut Care',
+          'Joint & Pain Relief',
+          "Men's Vitality",
+          'Immunity & Stamina',
+          'Pure Raw Herbs',
+          'Herbal Oils'
+        ]
+        && data.section is string && data.section in ['bestseller', 'bundle', 'superdeal', 'bulk', 'refill']
+        && (!data.keys().hasAny(['badgeLabel']) || (data.badgeLabel is string && data.badgeLabel.size() <= 80))
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 1500
+        && data.ingredients is list && data.ingredients.size() <= 20
+        && (data.ingredients.size() == 0 || (data.ingredients[0] is string && data.ingredients[0].size() <= 120))
+        && data.dosage is string && data.dosage.size() >= 1 && data.dosage.size() <= 500
+        && data.weight is string && data.weight.size() >= 1 && data.weight.size() <= 100
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreConfig(data, configId) {
+      return data.keys().hasAll([
+          'configId', 'announcementText', 'whatsappNumber', 'brandTagline',
+          'freeDeliveryThreshold', 'catalogCustomized', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'configId', 'announcementText', 'whatsappNumber', 'brandTagline',
+          'freeDeliveryThreshold', 'catalogCustomized', 'updatedAt'
+        ])
+        && data.configId is string && data.configId == configId && isValidId(data.configId)
+        && data.announcementText is string && data.announcementText.size() >= 1 && data.announcementText.size() <= 300
+        && data.whatsappNumber is string && data.whatsappNumber.size() >= 5 && data.whatsappNumber.size() <= 40
+        && data.brandTagline is string && data.brandTagline.size() >= 1 && data.brandTagline.size() <= 120
+        && data.freeDeliveryThreshold is number && data.freeDeliveryThreshold >= 0 && data.freeDeliveryThreshold <= 500000
+        && data.catalogCustomized is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // Public storefront catalog (zero PII: publicly readable, strictly admin-managed)
+    match /catalogProducts/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId)
+        && isValidCatalogProduct(incoming(), productId)
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(productId)
+        && isValidCatalogProduct(incoming(), productId)
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Public storefront settings (zero PII: publicly readable, strictly admin-managed)
+    match /storeConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if false;
+      allow create: if isValidId(configId)
+        && isValidStoreConfig(incoming(), configId)
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(configId)
+        && isValidStoreConfig(incoming(), configId)
+        && incoming().configId == existing().configId
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if isValidId(configId) && isAdmin();
     }
 
     // Contact page messages (write-only for visitors; read/manage strictly for admin)

@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
@@ -14,6 +15,12 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
+import {
+  DEFAULT_STORE_SETTINGS,
+  HealthCategoryId,
+  ProductItem,
+  StoreSettings,
+} from '../data/catalog';
 
 export enum OperationType {
   CREATE = 'create',
@@ -199,7 +206,7 @@ export async function upsertCartItem(uid: string, item: StoredCartItem): Promise
         name: clampStr(item.name, 160),
         price: Math.max(0, Math.min(500000, Math.round(item.price))),
         quantity: safeQuantity,
-        image: clampStr(item.image, 400),
+        image: clampStr(item.image, 450000),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
@@ -509,5 +516,294 @@ export async function createContactMessageRecord(input: {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
+
+export const ADMIN_EMAIL = 'asadshahnawaz117@gmail.com';
+
+export function isVerifiedAdminUser(user: User | null): boolean {
+  return Boolean(
+    user &&
+      user.emailVerified &&
+      user.email &&
+      user.email.trim().toLowerCase() === ADMIN_EMAIL
+  );
+}
+
+const VALID_CATEGORIES: ReadonlySet<Exclude<HealthCategoryId, 'all'>> = new Set([
+  'Piles & Gut Care',
+  'Joint & Pain Relief',
+  "Men's Vitality",
+  'Immunity & Stamina',
+  'Pure Raw Herbs',
+  'Herbal Oils',
+]);
+
+const VALID_SECTIONS: ReadonlySet<ProductItem['section']> = new Set([
+  'bestseller',
+  'bundle',
+  'superdeal',
+  'bulk',
+  'refill',
+]);
+
+export interface PublicStoreConfigPayload {
+  settings: StoreSettings;
+  catalogCustomized: boolean;
+}
+
+function buildSanitizedProductPayload(product: ProductItem, sortOrder: number) {
+  const safeId = sanitizeId(product.id);
+  const safeCategory: Exclude<HealthCategoryId, 'all'> = VALID_CATEGORIES.has(product.category)
+    ? product.category
+    : 'Piles & Gut Care';
+  const safeSection: ProductItem['section'] = VALID_SECTIONS.has(product.section)
+    ? product.section
+    : 'bestseller';
+  const safePrice = Math.max(0, Math.min(500000, Math.round(Number(product.price) || 0)));
+  const safeOriginal =
+    product.originalPrice !== undefined
+      ? Math.max(0, Math.min(500000, Math.round(Number(product.originalPrice) || safePrice)))
+      : undefined;
+  const safeIngredients = Array.isArray(product.ingredients)
+    ? product.ingredients
+        .map((ing) => clampStr(String(ing || ''), 120))
+        .filter(Boolean)
+        .slice(0, 20)
+    : [];
+
+  const docPayload: Record<string, unknown> = {
+    id: safeId,
+    name: clampStr(product.name || 'Herbal Remedy', 160) || 'Herbal Remedy',
+    price: safePrice,
+    rating: Math.max(0, Math.min(5, Number(product.rating) || 4.9)),
+    reviewsCount: Math.max(0, Math.min(1000000, Math.round(Number(product.reviewsCount) || 1))),
+    image: clampStr(product.image || '/assets/extracted/best_1.png', 450000) || '/assets/extracted/best_1.png',
+    category: safeCategory,
+    section: safeSection,
+    description: clampStr(product.description || 'Pure Karar Matab formulation.', 1500) || 'Pure Karar Matab formulation.',
+    ingredients: safeIngredients,
+    dosage: clampStr(product.dosage || '1 dose twice daily after meals.', 500) || '1 dose twice daily after meals.',
+    weight: clampStr(product.weight || 'Standard Pack', 100) || 'Standard Pack',
+    sortOrder: Math.max(0, Math.min(10000, Math.round(sortOrder))),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (product.subtitle && product.subtitle.trim()) {
+    docPayload.subtitle = clampStr(product.subtitle, 200);
+  }
+  if (safeOriginal !== undefined) {
+    docPayload.originalPrice = safeOriginal;
+  }
+  if (product.discountBadge && product.discountBadge.trim()) {
+    docPayload.discountBadge = clampStr(product.discountBadge, 60);
+  }
+  if (product.badgeLabel && product.badgeLabel.trim()) {
+    docPayload.badgeLabel = clampStr(product.badgeLabel, 80);
+  }
+
+  return { safeId, docPayload };
+}
+
+function buildSanitizedStoreConfigPayload(
+  settings: StoreSettings,
+  catalogCustomized: boolean
+): Record<string, unknown> {
+  return {
+    configId: 'main',
+    announcementText:
+      clampStr(settings.announcementText || DEFAULT_STORE_SETTINGS.announcementText, 300) ||
+      DEFAULT_STORE_SETTINGS.announcementText,
+    whatsappNumber:
+      clampStr(settings.whatsappNumber || DEFAULT_STORE_SETTINGS.whatsappNumber, 40) ||
+      DEFAULT_STORE_SETTINGS.whatsappNumber,
+    brandTagline:
+      clampStr(settings.brandTagline || DEFAULT_STORE_SETTINGS.brandTagline, 120) ||
+      DEFAULT_STORE_SETTINGS.brandTagline,
+    freeDeliveryThreshold: Math.max(
+      0,
+      Math.min(500000, Math.round(Number(settings.freeDeliveryThreshold) || 0))
+    ),
+    catalogCustomized: Boolean(catalogCustomized),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+export function subscribePublicStoreConfig(
+  onConfig: (config: PublicStoreConfigPayload | null) => void
+): () => void {
+  const path = 'storeConfig/main';
+  return onSnapshot(
+    doc(db, 'storeConfig', 'main'),
+    (snap) => {
+      if (!snap.exists()) {
+        onConfig(null);
+        return;
+      }
+      const data = snap.data();
+      onConfig({
+        settings: {
+          announcementText: String(
+            data.announcementText || DEFAULT_STORE_SETTINGS.announcementText
+          ),
+          whatsappNumber: String(
+            data.whatsappNumber || DEFAULT_STORE_SETTINGS.whatsappNumber
+          ),
+          brandTagline: String(
+            data.brandTagline || DEFAULT_STORE_SETTINGS.brandTagline
+          ),
+          freeDeliveryThreshold: Number(
+            data.freeDeliveryThreshold ?? DEFAULT_STORE_SETTINGS.freeDeliveryThreshold
+          ),
+        },
+        catalogCustomized: Boolean(data.catalogCustomized),
+      });
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.GET, path);
+    }
+  );
+}
+
+export function subscribePublicCatalogProducts(
+  onProducts: (products: ProductItem[]) => void
+): () => void {
+  const path = 'catalogProducts';
+  return onSnapshot(
+    collection(db, 'catalogProducts'),
+    (snapshot) => {
+      const items = snapshot.docs
+        .map((d, index) => {
+          const data = d.data();
+          const categoryRaw = String(data.category || 'Piles & Gut Care') as Exclude<
+            HealthCategoryId,
+            'all'
+          >;
+          const sectionRaw = String(data.section || 'bestseller') as ProductItem['section'];
+          const item: ProductItem & { _sortOrder: number } = {
+            id: String(data.id || d.id),
+            name: String(data.name || ''),
+            ...(typeof data.subtitle === 'string' && data.subtitle
+              ? { subtitle: data.subtitle }
+              : {}),
+            price: Number(data.price || 0),
+            ...(typeof data.originalPrice === 'number'
+              ? { originalPrice: Number(data.originalPrice) }
+              : {}),
+            ...(typeof data.discountBadge === 'string' && data.discountBadge
+              ? { discountBadge: data.discountBadge }
+              : {}),
+            rating: Number(data.rating || 4.9),
+            reviewsCount: Number(data.reviewsCount || 1),
+            image: String(data.image || '/assets/extracted/best_1.png'),
+            category: VALID_CATEGORIES.has(categoryRaw) ? categoryRaw : 'Piles & Gut Care',
+            section: VALID_SECTIONS.has(sectionRaw) ? sectionRaw : 'bestseller',
+            ...(typeof data.badgeLabel === 'string' && data.badgeLabel
+              ? { badgeLabel: data.badgeLabel }
+              : {}),
+            description: String(data.description || ''),
+            ingredients: Array.isArray(data.ingredients)
+              ? data.ingredients.map((x) => String(x))
+              : [],
+            dosage: String(data.dosage || ''),
+            weight: String(data.weight || ''),
+            _sortOrder: Number(data.sortOrder ?? index),
+          };
+          return item;
+        })
+        .sort((a, b) => a._sortOrder - b._sortOrder)
+        .map(({ _sortOrder: _unused, ...product }) => product);
+
+      onProducts(items);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export async function publishCatalogToFirestore(
+  products: ProductItem[],
+  settings: StoreSettings
+): Promise<void> {
+  const path = 'catalogProducts';
+  try {
+    const existingSnap = await getDocs(collection(db, 'catalogProducts'));
+    const nextIds = new Set<string>();
+    const prepared = products.map((prod, index) => {
+      const entry = buildSanitizedProductPayload(prod, index);
+      nextIds.add(entry.safeId);
+      return entry;
+    });
+
+    const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+
+    existingSnap.docs.forEach((docSnap) => {
+      if (!nextIds.has(docSnap.id)) {
+        ops.push((batch) => batch.delete(doc(db, 'catalogProducts', docSnap.id)));
+      }
+    });
+
+    prepared.forEach(({ safeId, docPayload }) => {
+      ops.push((batch) => batch.set(doc(db, 'catalogProducts', safeId), docPayload));
+    });
+
+    ops.push((batch) =>
+      batch.set(
+        doc(db, 'storeConfig', 'main'),
+        buildSanitizedStoreConfigPayload(settings, true)
+      )
+    );
+
+    const CHUNK_SIZE = 350;
+    for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+      const batch = writeBatch(db);
+      ops.slice(i, i + CHUNK_SIZE).forEach((fn) => fn(batch));
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function publishStoreSettingsToFirestore(
+  settings: StoreSettings,
+  catalogCustomized: boolean
+): Promise<void> {
+  const path = 'storeConfig/main';
+  try {
+    await setDoc(
+      doc(db, 'storeConfig', 'main'),
+      buildSanitizedStoreConfigPayload(settings, catalogCustomized)
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function resetCatalogInFirestore(settings: StoreSettings): Promise<void> {
+  const path = 'catalogProducts';
+  try {
+    const existingSnap = await getDocs(collection(db, 'catalogProducts'));
+    const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+    existingSnap.docs.forEach((docSnap) => {
+      ops.push((batch) => batch.delete(doc(db, 'catalogProducts', docSnap.id)));
+    });
+    ops.push((batch) =>
+      batch.set(
+        doc(db, 'storeConfig', 'main'),
+        buildSanitizedStoreConfigPayload(settings, false)
+      )
+    );
+
+    const CHUNK_SIZE = 350;
+    for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+      const batch = writeBatch(db);
+      ops.slice(i, i + CHUNK_SIZE).forEach((fn) => fn(batch));
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
 
 
