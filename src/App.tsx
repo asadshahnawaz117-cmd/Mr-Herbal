@@ -74,6 +74,9 @@ import {
   speakHelpPrompt,
   speakSignInGreeting,
   stopSpeaking,
+  unlockSharedAudioContext,
+  primeSpeechOnUserClick,
+  prewarmHelpPromptAudio,
 } from './lib/speech';
 
 const PAGE_TITLES: Record<SectionPageId, string> = {
@@ -212,6 +215,7 @@ export default function App() {
   const adminCloudReady = authReady && isVerifiedAdminUser(currentUser);
 
   const openVoiceAssistant = () => {
+    unlockSharedAudioContext();
     setIsVoiceGreetingActive(true);
     setIsVoiceModalOpen(true);
     speakHelpPrompt(() => {
@@ -277,6 +281,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    prewarmHelpPromptAudio();
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
       setAuthReady(true);
@@ -367,6 +372,7 @@ export default function App() {
 
   const handleSignIn = useCallback(async () => {
     if (signingIn) return;
+    primeSpeechOnUserClick();
     setSigningIn(true);
     setSignInError(null);
     const localCartSnapshot = [...cart];

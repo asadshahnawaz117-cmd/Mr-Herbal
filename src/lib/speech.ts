@@ -1,5 +1,119 @@
 let activeSpeechRunId = 0;
 let activeFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+let sharedAudioCtx: AudioContext | null = null;
+let activeBufferSource: AudioBufferSourceNode | null = null;
+let activeHtmlAudio: HTMLAudioElement | null = null;
+
+const ttsBase64Cache = new Map<string, string>();
+const HELP_PROMPT_TTS = 'کیا آپ کو میری کوئی مدد چاہیے؟';
+const HELP_PROMPT_ROMAN = 'Kya aap ko meri koi madad chahiye?';
+
+export function getSharedAudioContext(): AudioContext | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      void sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+export function unlockSharedAudioContext(): void {
+  const ctx = getSharedAudioContext();
+  if (ctx && ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {});
+  }
+}
+
+export function primeSpeechOnUserClick(): void {
+  unlockSharedAudioContext();
+  try {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function stopActiveAudioPlayback(): void {
+  if (activeBufferSource) {
+    try {
+      activeBufferSource.onended = null;
+      activeBufferSource.stop();
+      activeBufferSource.disconnect();
+    } catch {
+      // ignore
+    }
+    activeBufferSource = null;
+  }
+  if (activeHtmlAudio) {
+    try {
+      activeHtmlAudio.onended = null;
+      activeHtmlAudio.onerror = null;
+      activeHtmlAudio.pause();
+      activeHtmlAudio.src = '';
+    } catch {
+      // ignore
+    }
+    activeHtmlAudio = null;
+  }
+}
+
+function base64ToArrayBuffer(b64: string): ArrayBuffer {
+  const binary = atob(b64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+async function fetchTtsBase64(text: string): Promise<string | null> {
+  const existing = ttsBase64Cache.get(text);
+  if (existing) return existing;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const resp = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as {
+      ok?: boolean;
+      audioBase64?: string;
+    };
+    if (data.ok && data.audioBase64) {
+      ttsBase64Cache.set(text, data.audioBase64);
+      return data.audioBase64;
+    }
+  } catch {
+    // Fall back to browser speech synthesis
+  }
+  return null;
+}
+
+export function prewarmHelpPromptAudio(): void {
+  if (typeof window === 'undefined' || ttsBase64Cache.has(HELP_PROMPT_TTS)) return;
+  void fetchTtsBase64(HELP_PROMPT_TTS);
+}
 
 function pickBestVoice(langCode: string): SpeechSynthesisVoice | null {
   try {
@@ -8,16 +122,25 @@ function pickBestVoice(langCode: string): SpeechSynthesisVoice | null {
     const normalized = langCode.toLowerCase();
     const prefix = normalized.split('-')[0];
 
+    const localExact = voices.find(
+      (v) => v.localService && v.lang.toLowerCase() === normalized
+    );
+    if (localExact) return localExact;
+
     const exact = voices.find((v) => v.lang.toLowerCase() === normalized);
     if (exact) return exact;
+
+    const localPrefix = voices.find(
+      (v) => v.localService && v.lang.toLowerCase().startsWith(prefix)
+    );
+    if (localPrefix) return localPrefix;
 
     const samePrefix = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
     if (samePrefix) return samePrefix;
 
-    // Fallback for Urdu/Punjabi when device only has Hindi/India or English voice packs
     if (prefix === 'ur' || prefix === 'pa') {
       const southAsianVoice = voices.find((v) =>
-        ['ur', 'hi', 'pa', 'en-in', 'en-pk'].some((code) =>
+        ['en-in', 'en-pk', 'hi', 'ur', 'pa'].some((code) =>
           v.lang.toLowerCase().startsWith(code)
         )
       );
@@ -32,6 +155,7 @@ function pickBestVoice(langCode: string): SpeechSynthesisVoice | null {
 
 export function speakPhrase(text: string, onComplete?: () => void, lang = 'en-US') {
   const runId = ++activeSpeechRunId;
+  stopActiveAudioPlayback();
 
   if (activeFallbackTimer) {
     clearTimeout(activeFallbackTimer);
@@ -66,14 +190,14 @@ export function speakPhrase(text: string, onComplete?: () => void, lang = 'en-US
       if (matchedVoice) {
         utterance.voice = matchedVoice;
       }
-      utterance.rate = 0.98;
+      utterance.rate = 1.04;
       utterance.pitch = 1.02;
       utterance.volume = 1.0;
 
       if (onComplete) {
         utterance.onend = finish;
         utterance.onerror = finish;
-        const estimatedMs = Math.max(3200, Math.min(9500, text.length * 75));
+        const estimatedMs = Math.max(1800, Math.min(6000, text.length * 65));
         activeFallbackTimer = setTimeout(finish, estimatedMs);
 
         const startedAt = Date.now();
@@ -87,15 +211,22 @@ export function speakPhrase(text: string, onComplete?: () => void, lang = 'en-US
             return;
           }
           const synth = window.speechSynthesis;
+          const elapsed = Date.now() - startedAt;
           if (synth.speaking) {
             sawSpeaking = true;
           } else if (sawSpeaking && !synth.pending) {
             finish();
-          } else if (!sawSpeaking && !synth.pending && Date.now() - startedAt > 850) {
-            // Desktop browsers with no OS speech engine never start speaking
+          } else if (!sawSpeaking && !synth.pending && elapsed > 550) {
+            finish();
+          } else if (!sawSpeaking && synth.pending && elapsed > 1100) {
+            try {
+              synth.cancel();
+            } catch {
+              // ignore
+            }
             finish();
           }
-        }, 350);
+        }, 200);
       }
 
       window.speechSynthesis.speak(utterance);
@@ -106,63 +237,113 @@ export function speakPhrase(text: string, onComplete?: () => void, lang = 'en-US
   }
 
   if (onComplete) {
-    activeFallbackTimer = setTimeout(finish, 450);
+    activeFallbackTimer = setTimeout(finish, 300);
+  }
+}
+
+async function playServerOrFallbackSpeech(
+  ttsText: string,
+  fallbackRomanText: string,
+  onComplete?: () => void
+): Promise<void> {
+  const runId = ++activeSpeechRunId;
+  stopActiveAudioPlayback();
+
+  if (activeFallbackTimer) {
+    clearTimeout(activeFallbackTimer);
+    activeFallbackTimer = null;
+  }
+  try {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  } catch {
+    // ignore
+  }
+
+  const finish = () => {
+    if (runId !== activeSpeechRunId) return;
+    if (activeFallbackTimer) {
+      clearTimeout(activeFallbackTimer);
+      activeFallbackTimer = null;
+    }
+    onComplete?.();
+  };
+
+  const audioBase64 = await fetchTtsBase64(ttsText);
+  if (runId !== activeSpeechRunId) return;
+
+  if (audioBase64) {
+    // Try shared AudioContext first (stays unlocked across async popups like Google Sign-In)
+    const ctx = getSharedAudioContext();
+    if (ctx) {
+      try {
+        if (ctx.state === 'suspended') {
+          await ctx.resume().catch(() => {});
+        }
+        if (runId !== activeSpeechRunId) return;
+        if (ctx.state === 'running') {
+          const decoded = await ctx.decodeAudioData(base64ToArrayBuffer(audioBase64));
+          if (runId !== activeSpeechRunId) return;
+          const src = ctx.createBufferSource();
+          src.buffer = decoded;
+          src.connect(ctx.destination);
+          activeBufferSource = src;
+          src.onended = () => {
+            if (activeBufferSource === src) activeBufferSource = null;
+            finish();
+          };
+          const safetyMs = Math.max(1200, Math.round(decoded.duration * 1000) + 250);
+          activeFallbackTimer = setTimeout(finish, safetyMs);
+          src.start(0);
+          return;
+        }
+      } catch {
+        // Fall through to HTMLAudioElement
+      }
+    }
+
+    // Fallback to HTMLAudioElement
+    try {
+      const audio = new Audio(`data:audio/wav;base64,${audioBase64}`);
+      activeHtmlAudio = audio;
+      audio.onended = () => {
+        if (activeHtmlAudio === audio) activeHtmlAudio = null;
+        finish();
+      };
+      audio.onerror = () => {
+        if (activeHtmlAudio === audio) activeHtmlAudio = null;
+        if (runId === activeSpeechRunId) {
+          speakPhrase(fallbackRomanText, onComplete, 'en-IN');
+        }
+      };
+      activeFallbackTimer = setTimeout(finish, 4500);
+      await audio.play();
+      return;
+    } catch {
+      if (runId !== activeSpeechRunId) return;
+    }
+  }
+
+  if (runId === activeSpeechRunId) {
+    speakPhrase(fallbackRomanText, onComplete, 'en-IN');
   }
 }
 
 export function speakHelpPrompt(onComplete?: () => void) {
-  let text = 'Kya aap ko meri koi madad chahiye?';
-  let lang = 'en-IN';
-
-  try {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const voices = window.speechSynthesis.getVoices();
-      const hasUrdu = voices.some((v) => v.lang.toLowerCase().startsWith('ur'));
-      const hasHindi = voices.some((v) => v.lang.toLowerCase().startsWith('hi'));
-
-      if (hasUrdu) {
-        text = 'کیا آپ کو میری کوئی مدد چاہیے؟';
-        lang = 'ur-PK';
-      } else if (hasHindi) {
-        text = 'क्या आपको मेरी कोई मदद चाहिए?';
-        lang = 'hi-IN';
-      }
-    }
-  } catch {
-    // Fall back to phonetic Roman Urdu string
-  }
-
-  speakPhrase(text, onComplete, lang);
+  void playServerOrFallbackSpeech(HELP_PROMPT_TTS, HELP_PROMPT_ROMAN, onComplete);
 }
 
 export function speakSignInGreeting(userName: string) {
   const safeName = userName.trim() || 'Guest';
-  let text = `Aap ki yeh website ${safeName} ke naam se sign in hui hai.`;
-  let lang = 'en-IN';
-
-  try {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const voices = window.speechSynthesis.getVoices();
-      const hasUrdu = voices.some((v) => v.lang.toLowerCase().startsWith('ur'));
-      const hasHindi = voices.some((v) => v.lang.toLowerCase().startsWith('hi'));
-
-      if (hasUrdu) {
-        text = `آپ کی یہ ویب سائٹ ${safeName} کے نام سے سائن ان ہوئی ہے۔`;
-        lang = 'ur-PK';
-      } else if (hasHindi) {
-        text = `आप की यह वेबसाइट ${safeName} के नाम से साइन इन हुई है।`;
-        lang = 'hi-IN';
-      }
-    }
-  } catch {
-    // Fall back to Roman Urdu phrasing
-  }
-
-  speakPhrase(text, undefined, lang);
+  const ttsText = `آپ کی یہ ویب سائٹ ${safeName} کے نام سے سائن ان ہوئی ہے۔`;
+  const romanText = `Aap ki yeh website ${safeName} ke naam se sign in hui hai.`;
+  void playServerOrFallbackSpeech(ttsText, romanText);
 }
 
 export function stopSpeaking() {
   activeSpeechRunId += 1;
+  stopActiveAudioPlayback();
   if (activeFallbackTimer) {
     clearTimeout(activeFallbackTimer);
     activeFallbackTimer = null;

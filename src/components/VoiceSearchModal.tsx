@@ -3,12 +3,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, Mic, Square, Loader2 } from 'lucide-react';
 import { EASE_PRO, SPRING_BOUNCY } from './MotionPrimitives';
 import { ProductItem, SectionPageId, CATALOG_PRODUCTS } from '../data/catalog';
-import { stopSpeaking } from '../lib/speech';
+import { stopSpeaking, getSharedAudioContext, unlockSharedAudioContext } from '../lib/speech';
 import {
   AssistantLanguage,
   ConversationalTurnResult,
   detectSpokenLanguage,
   DoctorConsultState,
+  isHelloGreeting,
   processConversationalTurn,
 } from '../lib/voiceAssistantNlu';
 
@@ -22,6 +23,13 @@ interface VoiceSearchModalProps {
   onSelectProduct?: (product: ProductItem) => void;
   products?: ProductItem[];
 }
+
+interface MicDeviceOption {
+  deviceId: string;
+  label: string;
+}
+
+const PREFERRED_MIC_STORAGE_KEY = 'karar_preferred_mic_id';
 
 const INITIAL_CONSULT_STATE: DoctorConsultState = {
   symptomKey: null,
@@ -59,39 +67,97 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
-async function acquireMicrophoneStream(): Promise<MediaStream> {
-  // 1. Plain { audio: true } works across most desktop & mobile audio drivers without constraint rejections
-  let mutedFallback: MediaStream | null = null;
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForUnmutedTrack(stream: MediaStream, maxWaitMs = 220): Promise<boolean> {
+  const start = Date.now();
+  while (Date.now() - start < maxWaitMs) {
+    const live = stream.getAudioTracks().filter((t) => t.readyState === 'live');
+    if (live.some((t) => !t.muted)) {
+      return true;
+    }
+    if (live.length === 0) {
+      return false;
+    }
+    await waitMs(45);
+  }
+  return stream.getAudioTracks().some((t) => t.readyState === 'live' && !t.muted);
+}
+
+async function listMicrophoneDevices(): Promise<MicDeviceOption[]> {
+  if (!navigator.mediaDevices?.enumerateDevices) return [];
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const audioInputs = devices.filter(
+      (d) => d.kind === 'audioinput' && Boolean(d.deviceId)
+    );
+    return audioInputs.map((d, idx) => ({
+      deviceId: d.deviceId,
+      label: d.label?.trim() || `Microphone ${idx + 1}`,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function acquireMicrophoneStream(preferredDeviceId?: string): Promise<MediaStream> {
+  // 0. Try user-selected computer mic first if saved
+  if (preferredDeviceId) {
+    try {
+      const preferredStream = await navigator.mediaDevices.getUserMedia({
+        audio: { deviceId: { exact: preferredDeviceId } },
+      });
+      const live = preferredStream.getAudioTracks().filter((t) => t.readyState === 'live');
+      if (live.length > 0) {
+        return preferredStream;
+      }
+      preferredStream.getTracks().forEach((t) => t.stop());
+    } catch (err: any) {
+      const name = String(err?.name || '');
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        throw err;
+      }
+    }
+  }
+
+  // 1. Plain { audio: true } works across desktop & mobile drivers without constraint rejections
+  let primaryDeviceId = '';
+  let hadLiveMutedPrimary = false;
+
   try {
     const primary = await navigator.mediaDevices.getUserMedia({ audio: true });
     const liveTracks = primary.getAudioTracks().filter((t) => t.readyState === 'live');
-    const unmutedTracks = liveTracks.filter((t) => !t.muted);
-    if (unmutedTracks.length > 0) {
-      return primary;
-    }
     if (liveTracks.length > 0) {
-      mutedFallback = primary;
-    } else {
-      primary.getTracks().forEach((t) => t.stop());
+      primaryDeviceId = liveTracks[0].getSettings?.().deviceId || '';
+      const unmuted = await waitForUnmutedTrack(primary, 220);
+      if (unmuted) {
+        return primary;
+      }
+      hadLiveMutedPrimary = true;
     }
+    // Always stop primary before probing other devices so Windows audio drivers never throw NotReadableError
+    primary.getTracks().forEach((t) => t.stop());
   } catch (err: any) {
     const name = String(err?.name || '');
-    // Permission explicitly denied — do not loop devices
     if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
       throw err;
     }
   }
 
-  // 2. Fallback: enumerate every audioinput on the PC (helps when default device is disabled/virtual)
+  // 2. Fallback: enumerate every audioinput sequentially (helps when default Windows input is muted/virtual)
   if (navigator.mediaDevices?.enumerateDevices) {
     const devices = await navigator.mediaDevices.enumerateDevices();
     const audioInputs = devices.filter(
-      (d) => d.kind === 'audioinput' && Boolean(d.deviceId)
+      (d) =>
+        d.kind === 'audioinput' &&
+        Boolean(d.deviceId) &&
+        d.deviceId !== primaryDeviceId
     );
-    // Prefer physical microphones over virtual "stereo mix" / "monitor" inputs when multiple exist
     const sorted = [...audioInputs].sort((a, b) => {
-      const aMonitor = /(stereo mix|monitor|loopback|what u hear)/i.test(a.label) ? 1 : 0;
-      const bMonitor = /(stereo mix|monitor|loopback|what u hear)/i.test(b.label) ? 1 : 0;
+      const aMonitor = /(stereo mix|monitor|loopback|what u hear|wave out)/i.test(a.label) ? 1 : 0;
+      const bMonitor = /(stereo mix|monitor|loopback|what u hear|wave out)/i.test(b.label) ? 1 : 0;
       return aMonitor - bMonitor;
     });
 
@@ -101,34 +167,23 @@ async function acquireMicrophoneStream(): Promise<MediaStream> {
           audio: { deviceId: { exact: dev.deviceId } },
         });
         const live = stream.getAudioTracks().filter((t) => t.readyState === 'live');
-        const unmuted = live.filter((t) => !t.muted);
-        if (unmuted.length > 0) {
-          mutedFallback?.getTracks().forEach((t) => t.stop());
+        if (live.length > 0 && (await waitForUnmutedTrack(stream, 180))) {
           return stream;
         }
-        if (live.length > 0 && !mutedFallback) {
-          mutedFallback = stream;
-        } else {
-          stream.getTracks().forEach((t) => t.stop());
-        }
+        stream.getTracks().forEach((t) => t.stop());
       } catch {
         // Try next available audio input device
       }
     }
   }
 
-  if (mutedFallback) {
-    return mutedFallback;
+  // 3. If default mic was live (even if driver initially flagged muted), re-open it rather than failing
+  if (hadLiveMutedPrimary) {
+    return navigator.mediaDevices.getUserMedia({ audio: true });
   }
 
-  // 3. Final attempt with explicit constraints to surface accurate browser error
-  return navigator.mediaDevices.getUserMedia({
-    audio: {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    },
-  });
+  // 4. Final attempt to surface accurate browser error
+  return navigator.mediaDevices.getUserMedia({ audio: true });
 }
 
 export function VoiceSearchModal({
@@ -147,33 +202,78 @@ export function VoiceSearchModal({
   const [micLevel, setMicLevel] = useState(0);
   const [liveTranscript, setLiveTranscript] = useState('');
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [audioDevices, setAudioDevices] = useState<MicDeviceOption[]>([]);
+  const [selectedMicId, setSelectedMicId] = useState<string>(() => {
+    try {
+      return localStorage.getItem(PREFERRED_MIC_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
 
   const recognitionRef = useRef<any>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
+  const audioNodesRef = useRef<{ source: MediaStreamAudioSourceNode; analyser: AnalyserNode } | null>(null);
   const meterIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const maxRecordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const speechStartWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noSpeechFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const geminiTranscribeUnavailableRef = useRef(false);
   const mountedSessionRef = useRef(0);
   const latestTranscriptRef = useRef('');
   const selectedLangRef = useRef(selectedLang);
+  const selectedMicIdRef = useRef(selectedMicId);
+  const peakRmsRef = useRef(0);
+  const vadActiveRef = useRef(false);
+  const isGreetingSpeakingRef = useRef(isGreetingSpeaking);
+  const greetingCooldownUntilRef = useRef(0);
+  const deferredMediaStartRef = useRef(false);
+  const triedMediaFallbackRef = useRef(false);
 
   useEffect(() => {
     selectedLangRef.current = selectedLang;
   }, [selectedLang]);
 
+  useEffect(() => {
+    selectedMicIdRef.current = selectedMicId;
+  }, [selectedMicId]);
+
+  useEffect(() => {
+    const wasSpeaking = isGreetingSpeakingRef.current;
+    isGreetingSpeakingRef.current = isGreetingSpeaking;
+    if (wasSpeaking && !isGreetingSpeaking) {
+      greetingCooldownUntilRef.current = Date.now() + 350;
+      if (isOpen && deferredMediaStartRef.current) {
+        deferredMediaStartRef.current = false;
+        void startMediaRecorderCapture('en-US', mountedSessionRef.current, false);
+      }
+    }
+  }, [isGreetingSpeaking, isOpen]);
+
+  const isEchoOfGreeting = (text: string): boolean => {
+    if (!isGreetingSpeakingRef.current && Date.now() > greetingCooldownUntilRef.current) {
+      return false;
+    }
+    const echoWords = new Set([
+      'kya', 'kia', 'aap', 'ap', 'ko', 'meri', 'mare', 'koi', 'madad', 'maded',
+      'chahiye', 'chaia', 'chahie', 'chahye', 'hello', 'sir', 'i', 'can', 'help', 'you',
+      'क्या', 'आपको', 'मेरी', 'कोई', 'मदद', 'चाहिए',
+      'کیا', 'آپ', 'کو', 'میری', 'کوئی', 'مدد', 'چاہیے',
+    ]);
+    const words = text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+    return words.length > 0 && words.every((w) => echoWords.has(w));
+  };
+
   const stopActiveRecorderSafely = () => {
     const rec = mediaRecorderRef.current;
     if (rec && rec.state === 'recording') {
-      try {
-        rec.requestData();
-      } catch {
-        // ignore if unsupported
-      }
       try {
         rec.stop();
       } catch {
@@ -200,13 +300,19 @@ export function VoiceSearchModal({
     }
     mediaRecorderRef.current = null;
 
+    if (audioNodesRef.current) {
+      try {
+        audioNodesRef.current.source.disconnect();
+        audioNodesRef.current.analyser.disconnect();
+      } catch {
+        // ignore disconnect errors
+      }
+      audioNodesRef.current = null;
+    }
+
     if (mediaStreamRef.current) {
       mediaStreamRef.current.getTracks().forEach((track) => track.stop());
       mediaStreamRef.current = null;
-    }
-    if (audioContextRef.current) {
-      void audioContextRef.current.close().catch(() => {});
-      audioContextRef.current = null;
     }
     setRecordingAudioMode(false);
     setMicLevel(0);
@@ -220,6 +326,10 @@ export function VoiceSearchModal({
     if (speechStartWatchdogRef.current) {
       clearTimeout(speechStartWatchdogRef.current);
       speechStartWatchdogRef.current = null;
+    }
+    if (noSpeechFallbackTimerRef.current) {
+      clearTimeout(noSpeechFallbackTimerRef.current);
+      noSpeechFallbackTimerRef.current = null;
     }
     if (autoSearchTimerRef.current) {
       clearTimeout(autoSearchTimerRef.current);
@@ -278,21 +388,19 @@ export function VoiceSearchModal({
     );
 
     if (turn.action === 'open_page' || turn.action === 'prescribe_and_search') {
-      autoSearchTimerRef.current = setTimeout(() => {
-        if (sessionId !== mountedSessionRef.current) return;
-        applyExtractedResult(turn);
-      }, 120);
+      applyExtractedResult(turn);
       return;
     }
 
-    if (turn.action === 'dispensary_referral' && turn.dispensaryRecommendation) {
-      setStatusNotice(
-        `${turn.dispensaryRecommendation.medicineName} — ${turn.dispensaryRecommendation.safetyWarning}`
-      );
+    if (isHelloGreeting(clean)) {
+      setStatusNotice('Bolen — kaun sa oil, dawai ya page nikaalna hai?');
+      startListening('en-US', sessionId, true);
       return;
     }
 
-    setStatusNotice('Dobara Speak dabayein aur bolein.');
+    // Show exact spoken search words immediately on the storefront
+    onSearchQuerySelect(clean);
+    onClose();
   };
 
   const startMediaRecorderCapture = async (
@@ -315,7 +423,7 @@ export function VoiceSearchModal({
     }
 
     try {
-      const stream = await acquireMicrophoneStream();
+      const stream = await acquireMicrophoneStream(selectedMicIdRef.current || undefined);
 
       if (sessionId !== mountedSessionRef.current) {
         stream.getTracks().forEach((t) => t.stop());
@@ -323,6 +431,27 @@ export function VoiceSearchModal({
       }
 
       mediaStreamRef.current = stream;
+      peakRmsRef.current = 0;
+      vadActiveRef.current = false;
+
+      // Refresh available computer microphones now that permission is granted
+      void listMicrophoneDevices().then((list) => {
+        if (sessionId === mountedSessionRef.current && list.length > 0) {
+          setAudioDevices(list);
+          const activeId = stream.getAudioTracks()[0]?.getSettings?.().deviceId || '';
+          const savedStillPresent = list.some((d) => d.deviceId === selectedMicIdRef.current);
+          if (activeId && (!selectedMicIdRef.current || !savedStillPresent)) {
+            setSelectedMicId(activeId);
+            selectedMicIdRef.current = activeId;
+            try {
+              localStorage.setItem(PREFERRED_MIC_STORAGE_KEY, activeId);
+            } catch {
+              // ignore
+            }
+          }
+        }
+      });
+
       const mimeType = getSupportedRecorderMime();
       const recorder = mimeType
         ? new MediaRecorder(stream, { mimeType })
@@ -340,12 +469,14 @@ export function VoiceSearchModal({
       recorder.onstop = async () => {
         if (hasSentData || sessionId !== mountedSessionRef.current) return;
         hasSentData = true;
+        const measuredPeak = peakRmsRef.current;
+        const hadVad = vadActiveRef.current;
         stopAudioRecorderHardware();
         setMicActive(false);
 
         const actualMime = recorder.mimeType || mimeType || 'audio/webm';
         const blob = new Blob(chunks, { type: actualMime });
-        if (blob.size < 250) {
+        if (blob.size < 200) {
           setStatusNotice('Awaaz record nahi hui — Speak dabayein.');
           return;
         }
@@ -360,7 +491,7 @@ export function VoiceSearchModal({
             body: JSON.stringify({
               audioBase64: base64Audio,
               mimeType: actualMime,
-              langHint: recogLang,
+              langHint: 'en-US, ur-PK',
             }),
           });
           const data = (await resp.json()) as {
@@ -376,8 +507,12 @@ export function VoiceSearchModal({
             const spoken = data.transcript?.trim() || '';
             if (spoken) {
               handleUserUtterance(spoken, sessionId);
+            } else if (hadVad && measuredPeak < 0.0005) {
+              setStatusNotice(
+                'Computer mic se awaaz nahi aayi — Speak dabayein ya dusra mic select karein.'
+              );
             } else {
-              setStatusNotice('Awaaz sunai nahi di — Speak dabayein.');
+              setStatusNotice('Awaaz sunai nahi di — Speak dabayein aur bolein.');
             }
           } else if (data.configured === false) {
             geminiTranscribeUnavailableRef.current = true;
@@ -408,28 +543,30 @@ export function VoiceSearchModal({
 
       // Adaptive RMS detector tuned for both quiet desktop PC mics and loud mobile mics
       try {
-        const AudioCtx =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        if (AudioCtx) {
-          const ctx = new AudioCtx();
+        const ctx = getSharedAudioContext();
+        if (ctx) {
           if (ctx.state === 'suspended') {
-            void ctx.resume().catch(() => {});
+            await ctx.resume().catch(() => {});
           }
-          audioContextRef.current = ctx;
           const source = ctx.createMediaStreamSource(stream);
           const analyser = ctx.createAnalyser();
           analyser.fftSize = 512;
           source.connect(analyser);
+          audioNodesRef.current = { source, analyser };
 
           const dataArr = new Uint8Array(analyser.fftSize);
           let minRms = 1;
           let heardVoice = false;
+          let sawNonFlatAudio = false;
           let lastVoiceAt = Date.now();
           const startedAt = Date.now();
 
           meterIntervalRef.current = setInterval(() => {
             if (sessionId !== mountedSessionRef.current) return;
+            if (ctx.state !== 'running') {
+              void ctx.resume().catch(() => {});
+              return;
+            }
             analyser.getByteTimeDomainData(dataArr);
             let sumSquares = 0;
             for (let i = 0; i < dataArr.length; i += 1) {
@@ -437,45 +574,53 @@ export function VoiceSearchModal({
               sumSquares += norm * norm;
             }
             const rms = Math.sqrt(sumSquares / dataArr.length);
-            setMicLevel(Math.min(1, rms * 16));
+            if (rms > 0.0001) {
+              sawNonFlatAudio = true;
+              vadActiveRef.current = true;
+            }
+            if (rms > peakRmsRef.current) {
+              peakRmsRef.current = rms;
+            }
+            setMicLevel(Math.min(1, rms * 28));
 
             const elapsed = Date.now() - startedAt;
             if (rms > 0 && rms < minRms) {
               minRms = rms;
             }
-            if (elapsed < 220) {
+            if (elapsed < 140) {
               return;
             }
-            const noiseFloor = minRms < 1 ? minRms : 0.003;
-            const voiceThreshold = Math.max(0.004, Math.min(0.014, noiseFloor * 2.2));
+            const noiseFloor = minRms < 1 ? minRms : 0.0012;
+            const voiceThreshold = Math.max(0.0018, noiseFloor * 2.3);
 
             if (rms > voiceThreshold) {
               heardVoice = true;
               lastVoiceAt = Date.now();
             } else if (
+              sawNonFlatAudio &&
               heardVoice &&
-              elapsed > 600 &&
-              Date.now() - lastVoiceAt > 950
+              elapsed > 380 &&
+              Date.now() - lastVoiceAt > 520
             ) {
               stopActiveRecorderSafely();
-            } else if (!heardVoice && elapsed > 8000) {
+            } else if (sawNonFlatAudio && !heardVoice && elapsed > 4200) {
               stopActiveRecorderSafely();
             }
-          }, 90);
+          }, 75);
         }
       } catch {
         // Optional meter; max timeout handles stop
       }
 
       mediaRecorderRef.current = recorder;
-      recorder.start(250);
+      recorder.start(200);
       setRecordingAudioMode(true);
       setMicActive(true);
       setStatusNotice(null);
 
       maxRecordTimerRef.current = setTimeout(() => {
         stopActiveRecorderSafely();
-      }, 10000);
+      }, 6500);
     } catch (err: any) {
       setMicActive(false);
       setRecordingAudioMode(false);
@@ -485,9 +630,17 @@ export function VoiceSearchModal({
         return;
       }
       if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
-        setStatusNotice('Browser mein Mic Allow karein aur Speak dabayein.');
+        setStatusNotice(
+          'Browser mein Mic Allow karein (address bar ke lock/mic icon se) aur Speak dabayein.'
+        );
       } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
-        setStatusNotice('Computer par Mic connected / ON karein aur Speak dabayein.');
+        setStatusNotice(
+          'Computer par Mic connect ya ON karein (Windows Settings > Sound/Microphone) phir Speak dabayein.'
+        );
+      } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+        setStatusNotice(
+          'Computer ka Mic kisi aur app mein chal raha hai — use band karke Speak dabayein.'
+        );
       } else {
         setStatusNotice('Mic check karke Speak dabayein.');
       }
@@ -497,7 +650,8 @@ export function VoiceSearchModal({
   const startWebSpeechRecognition = (
     recogLang: string,
     sessionId: number,
-    priorMediaError = ''
+    priorMediaError = '',
+    allowMediaFallback = false
   ) => {
     if (sessionId !== mountedSessionRef.current) return;
 
@@ -505,16 +659,49 @@ export function VoiceSearchModal({
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (!SpeechRecognitionAPI) {
+      if (allowMediaFallback && !triedMediaFallbackRef.current) {
+        triedMediaFallbackRef.current = true;
+        if (isGreetingSpeakingRef.current) {
+          deferredMediaStartRef.current = true;
+        } else {
+          void startMediaRecorderCapture(recogLang, sessionId, false);
+        }
+        return;
+      }
       setMicActive(false);
       if (priorMediaError === 'NotAllowedError' || priorMediaError === 'PermissionDeniedError') {
-        setStatusNotice('Mic Allow karein aur Speak dabayein.');
+        setStatusNotice('Browser mein Mic Allow karein aur Speak dabayein.');
       } else if (priorMediaError === 'NotFoundError' || priorMediaError === 'DevicesNotFoundError') {
-        setStatusNotice('Computer par Mic connected / ON karein aur Speak dabayein.');
+        setStatusNotice('Computer par Mic connect / ON karein aur Speak dabayein.');
       } else {
         setStatusNotice('Speak dabayein.');
       }
       return;
     }
+
+    const triggerMediaFallback = () => {
+      if (sessionId !== mountedSessionRef.current) return false;
+      if (!allowMediaFallback || triedMediaFallbackRef.current) return false;
+      triedMediaFallbackRef.current = true;
+      try {
+        if (recognitionRef.current) {
+          recognitionRef.current.onresult = null;
+          recognitionRef.current.onerror = null;
+          recognitionRef.current.onend = null;
+          recognitionRef.current.stop();
+          recognitionRef.current = null;
+        }
+      } catch {
+        // ignore
+      }
+      setMicActive(false);
+      if (isGreetingSpeakingRef.current) {
+        deferredMediaStartRef.current = true;
+        return true;
+      }
+      void startMediaRecorderCapture(recogLang, sessionId, false);
+      return true;
+    };
 
     try {
       const recognition = new SpeechRecognitionAPI();
@@ -529,17 +716,19 @@ export function VoiceSearchModal({
       let recognitionStarted = false;
       speechStartWatchdogRef.current = setTimeout(() => {
         if (!recognitionStarted && sessionId === mountedSessionRef.current) {
-          try {
-            recognition.onresult = null;
-            recognition.onerror = null;
-            recognition.onend = null;
-            recognition.stop();
-          } catch {
-            // ignore
+          if (!triggerMediaFallback()) {
+            try {
+              recognition.onresult = null;
+              recognition.onerror = null;
+              recognition.onend = null;
+              recognition.stop();
+            } catch {
+              // ignore
+            }
+            setStatusNotice('Computer par Mic check karke Speak dabayein.');
           }
-          setStatusNotice('Computer par Mic check karke Speak dabayein.');
         }
-      }, 1800);
+      }, 1500);
 
       recognition.onstart = () => {
         recognitionStarted = true;
@@ -550,6 +739,17 @@ export function VoiceSearchModal({
         if (sessionId === mountedSessionRef.current) {
           setMicActive(true);
           setStatusNotice(null);
+          // If WebSpeech hears nothing after 3.4s on a desktop PC (wrong default mic), switch to multi-mic MediaRecorder
+          if (allowMediaFallback && !triedMediaFallbackRef.current) {
+            noSpeechFallbackTimerRef.current = setTimeout(() => {
+              if (
+                sessionId === mountedSessionRef.current &&
+                !latestTranscriptRef.current.trim()
+              ) {
+                triggerMediaFallback();
+              }
+            }, 3400);
+          }
         }
       };
 
@@ -563,13 +763,23 @@ export function VoiceSearchModal({
           if (res.isFinal) hasFinal = true;
         }
         const trimmed = combined.trim();
-        if (!trimmed) return;
+        if (!trimmed || isEchoOfGreeting(trimmed)) return;
+
+        if (noSpeechFallbackTimerRef.current) {
+          clearTimeout(noSpeechFallbackTimerRef.current);
+          noSpeechFallbackTimerRef.current = null;
+        }
+
+        stopSpeaking();
+        if (isGreetingSpeakingRef.current) {
+          onInterruptGreeting?.();
+        }
 
         latestTranscriptRef.current = trimmed;
         setLiveTranscript(trimmed);
 
         if (pauseTimerRef.current) clearTimeout(pauseTimerRef.current);
-        const settleDelay = hasFinal ? 550 : 1000;
+        const settleDelay = hasFinal ? 160 : 420;
         pauseTimerRef.current = setTimeout(() => {
           handleUserUtterance(latestTranscriptRef.current, sessionId);
         }, settleDelay);
@@ -579,6 +789,10 @@ export function VoiceSearchModal({
         if (speechStartWatchdogRef.current) {
           clearTimeout(speechStartWatchdogRef.current);
           speechStartWatchdogRef.current = null;
+        }
+        if (noSpeechFallbackTimerRef.current) {
+          clearTimeout(noSpeechFallbackTimerRef.current);
+          noSpeechFallbackTimerRef.current = null;
         }
         if (sessionId !== mountedSessionRef.current) return;
         setMicActive(false);
@@ -591,13 +805,26 @@ export function VoiceSearchModal({
         const code = String(evt?.error || '');
         if (code === 'language-not-supported' && recognition.lang !== 'en-US') {
           recognition.onend = null;
-          startWebSpeechRecognition('en-US', sessionId, priorMediaError);
+          startWebSpeechRecognition('en-US', sessionId, priorMediaError, allowMediaFallback);
           return;
         }
-        if (code === 'not-allowed' || priorMediaError === 'NotAllowedError') {
-          setStatusNotice('Mic Allow karein aur Speak dabayein.');
-        } else if (priorMediaError === 'NotFoundError' || priorMediaError === 'DevicesNotFoundError') {
-          setStatusNotice('Computer par Mic connected / ON karein aur Speak dabayein.');
+        if (
+          (code === 'network' ||
+            code === 'service-not-allowed' ||
+            code === 'audio-capture' ||
+            code === 'no-speech' ||
+            code === 'aborted' ||
+            code === 'not-allowed') &&
+          triggerMediaFallback()
+        ) {
+          return;
+        }
+        if (code === 'not-allowed' || code === 'service-not-allowed' || priorMediaError === 'NotAllowedError') {
+          setStatusNotice('Browser mein Mic Allow karein aur Speak dabayein.');
+        } else if (code === 'audio-capture' || priorMediaError === 'NotFoundError' || priorMediaError === 'DevicesNotFoundError') {
+          setStatusNotice('Computer par Mic connect / ON karein aur Speak dabayein.');
+        } else if (priorMediaError === 'NotReadableError' || priorMediaError === 'TrackStartError') {
+          setStatusNotice('Computer ka Mic kisi aur app mein busy hai — use band karke Speak dabayein.');
         } else {
           setStatusNotice('Speak dabayein aur dobara bolein.');
         }
@@ -608,25 +835,59 @@ export function VoiceSearchModal({
           clearTimeout(speechStartWatchdogRef.current);
           speechStartWatchdogRef.current = null;
         }
+        if (noSpeechFallbackTimerRef.current) {
+          clearTimeout(noSpeechFallbackTimerRef.current);
+          noSpeechFallbackTimerRef.current = null;
+        }
         if (sessionId !== mountedSessionRef.current) return;
         setMicActive(false);
         if (latestTranscriptRef.current.trim()) {
           handleUserUtterance(latestTranscriptRef.current, sessionId);
+          return;
+        }
+        if (allowMediaFallback && !triedMediaFallbackRef.current) {
+          triggerMediaFallback();
         }
       };
 
       recognitionRef.current = recognition;
       recognition.start();
     } catch {
-      setMicActive(false);
-      setStatusNotice('Speak dabayein aur bolein.');
+      if (!triggerMediaFallback()) {
+        setMicActive(false);
+        setStatusNotice('Speak dabayein aur bolein.');
+      }
     }
   };
 
-  const startListening = (recogLang: string, sessionId: number) => {
+  const startListening = (
+    recogLang: string,
+    sessionId: number,
+    resetFallback = false,
+    preferMediaDevice = false
+  ) => {
     if (sessionId !== mountedSessionRef.current) return;
+    if (resetFallback) {
+      triedMediaFallbackRef.current = false;
+    }
 
     clearMicAndTimers();
+
+    const SpeechRecognitionAPI =
+      typeof window !== 'undefined' &&
+      ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+
+    // If Web Speech API exists and user didn't explicitly pick a custom PC mic, run instant 1-click recognition first
+    if (SpeechRecognitionAPI && !preferMediaDevice) {
+      startWebSpeechRecognition(recogLang, sessionId, '', true);
+      return;
+    }
+
+    // Use MediaRecorder + Gemini audio transcription (for Firefox, explicit PC mic choice, or WebSpeech fallback)
+    if (isGreetingSpeakingRef.current && !preferMediaDevice) {
+      deferredMediaStartRef.current = true;
+      return;
+    }
 
     const canUseMediaRecorder =
       typeof navigator !== 'undefined' &&
@@ -634,69 +895,106 @@ export function VoiceSearchModal({
       typeof MediaRecorder !== 'undefined';
 
     if (canUseMediaRecorder && !geminiTranscribeUnavailableRef.current) {
-      void startMediaRecorderCapture(recogLang, sessionId, true);
+      triedMediaFallbackRef.current = true;
+      void startMediaRecorderCapture(recogLang, sessionId, Boolean(SpeechRecognitionAPI));
       return;
     }
 
-    startWebSpeechRecognition(recogLang, sessionId);
+    if (SpeechRecognitionAPI) {
+      startWebSpeechRecognition(recogLang, sessionId, '', false);
+      return;
+    }
+
+    setMicActive(false);
+    setStatusNotice('Is browser mein mic support nahi hai.');
   };
 
   useEffect(() => {
     if (!isOpen) {
       mountedSessionRef.current += 1;
+      deferredMediaStartRef.current = false;
       stopSpeaking();
       clearMicAndTimers();
       return;
     }
 
     const sessionId = ++mountedSessionRef.current;
+    deferredMediaStartRef.current = false;
+    triedMediaFallbackRef.current = false;
     setSelectedLang('roman');
     selectedLangRef.current = 'roman';
     setLiveTranscript('');
     setStatusNotice(null);
     setTranscribingAudio(false);
 
-    if (isGreetingSpeaking) {
-      clearMicAndTimers();
-      return () => {
-        mountedSessionRef.current += 1;
-        clearMicAndTimers();
-      };
-    }
+    void listMicrophoneDevices().then((list) => {
+      if (sessionId === mountedSessionRef.current && list.length > 0) {
+        setAudioDevices(list);
+      }
+    });
 
-    stopSpeaking();
-    startListening('en-US', sessionId);
+    // Start listening immediately on open so desktop Chrome preserves click user activation
+    startListening('en-US', sessionId, true, false);
 
     return () => {
       mountedSessionRef.current += 1;
+      deferredMediaStartRef.current = false;
       clearMicAndTimers();
     };
-  }, [isOpen, isGreetingSpeaking]);
+  }, [isOpen]);
 
   const handleMicAction = () => {
-    if (isGreetingSpeaking && onInterruptGreeting) {
-      onInterruptGreeting();
-      return;
-    }
+    unlockSharedAudioContext();
+    deferredMediaStartRef.current = false;
     if (recordingAudioMode && mediaRecorderRef.current?.state === 'recording') {
       stopActiveRecorderSafely();
       return;
     }
     if (micActive && recognitionRef.current) {
+      if (latestTranscriptRef.current.trim()) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+        handleUserUtterance(latestTranscriptRef.current, mountedSessionRef.current);
+        return;
+      }
+      if (isGreetingSpeaking && onInterruptGreeting) {
+        onInterruptGreeting();
+        return;
+      }
       try {
         recognitionRef.current.stop();
       } catch {
         // ignore
       }
-      if (latestTranscriptRef.current.trim()) {
-        handleUserUtterance(latestTranscriptRef.current, mountedSessionRef.current);
-      }
       return;
     }
     stopSpeaking();
+    onInterruptGreeting?.();
     setLiveTranscript('');
     setStatusNotice(null);
-    startListening('en-US', mountedSessionRef.current);
+    startListening('en-US', mountedSessionRef.current, true);
+  };
+
+  const handleSelectMicDevice = (deviceId: string) => {
+    unlockSharedAudioContext();
+    setSelectedMicId(deviceId);
+    selectedMicIdRef.current = deviceId;
+    try {
+      if (deviceId) {
+        localStorage.setItem(PREFERRED_MIC_STORAGE_KEY, deviceId);
+      } else {
+        localStorage.removeItem(PREFERRED_MIC_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    stopSpeaking();
+    onInterruptGreeting?.();
+    setStatusNotice(null);
+    startListening('en-US', mountedSessionRef.current, true, Boolean(deviceId));
   };
 
   return (
@@ -798,9 +1096,26 @@ export function VoiceSearchModal({
             )}
 
             {statusNotice && (
-              <p className="mt-2.5 text-xs text-amber-200 text-center">
+              <p className="mt-2.5 text-xs text-amber-200 text-center leading-snug">
                 {statusNotice}
               </p>
+            )}
+
+            {audioDevices.length > 1 && (
+              <div className="mt-3 w-full">
+                <select
+                  aria-label="Select computer microphone"
+                  value={selectedMicId}
+                  onChange={(e) => handleSelectMicDevice(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-xl bg-black/45 border border-[#E5C143]/35 text-[11px] text-emerald-100 focus:outline-none focus:border-[#E5C143] truncate cursor-pointer"
+                >
+                  {audioDevices.map((dev) => (
+                    <option key={dev.deviceId} value={dev.deviceId} className="bg-[#0A1810] text-white">
+                      {dev.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
 
             <button

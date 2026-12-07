@@ -10,6 +10,7 @@ import {
 } from './api/admin-auth.ts';
 import { handleAnalyzeProductImage } from './api/analyze-product-image.ts';
 import { handleVoiceTranscribe } from './api/voice-transcribe.ts';
+import { handleTts } from './api/tts.ts';
 
 async function startServer() {
   const app = express();
@@ -41,6 +42,10 @@ async function startServer() {
 
   app.post('/api/voice-transcribe', async (req, res) => {
     await handleVoiceTranscribe(req, res);
+  });
+
+  app.post('/api/tts', async (req, res) => {
+    await handleTts(req, res);
   });
 
   app.post('/api/send-order-email', async (req, res) => {
